@@ -15,10 +15,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Diamond
@@ -62,8 +65,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.ClubProfile
+import com.example.data.Fc27Database
+import com.example.data.Fc27Player
 import com.example.data.FootballCatalog
 import com.example.data.PackDefinition
 import com.example.data.PlayerRarity
@@ -74,6 +80,7 @@ import com.example.data.formatEuroValue
 import com.example.ui.PackRevealState
 import com.example.ui.components.ClubCrestBadge
 import com.example.ui.components.FutPlayerCard
+import com.example.ui.components.PlayerPortraitAvatar
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.OutfitFontFamily
@@ -107,12 +114,21 @@ fun PacksScreen(
     var searchQuery by remember { mutableStateOf("") }
     var posFilter by remember { mutableStateOf(MarketPosFilter.ALL) }
     var marketSeed by remember { mutableIntStateOf(0) }
+    var showFc27Catalog by remember { mutableStateOf(false) }
+
+    val fc27AllPlayers by Fc27Database.players.collectAsStateWithLifecycle()
 
     val marketListings = remember(marketSeed, searchQuery, posFilter) {
         val base = if (searchQuery.isBlank() && posFilter == MarketPosFilter.ALL) {
-            // Dream League / FIFA PC style rotating live market window of 18 stars + all searchable
-            val shuffled = FootballCatalog.playerPool.shuffled(kotlin.random.Random(marketSeed + 42))
-            shuffled.take(18).sortedByDescending { it.ovr }
+            // Dream League / FIFA PC style rotating live market window of featured stars + Ronaldo/Messi always visible
+            val pinned = FootballCatalog.playerPool.filter {
+                it.name in listOf("كريستيانو رونالدو", "ليونيل ميسي", "كيليان مبابي", "محمد صلاح")
+            }
+            val rest = FootballCatalog.playerPool
+                .filterNot { it in pinned }
+                .shuffled(kotlin.random.Random(marketSeed + 42))
+                .take(16)
+            (pinned + rest).distinctBy { it.name }.sortedByDescending { it.ovr }
         } else {
             FootballCatalog.playerPool.filter { p ->
                 val matchesPos = posFilter == MarketPosFilter.ALL || p.position in posFilter.positions
@@ -125,10 +141,22 @@ fun PacksScreen(
         base
     }
 
+    val fc27SearchResults: List<Fc27Player> = remember(fc27AllPlayers, searchQuery, posFilter, showFc27Catalog) {
+        if (!showFc27Catalog && searchQuery.isBlank()) {
+            emptyList()
+        } else {
+            Fc27Database.search(
+                query = searchQuery,
+                positions = posFilter.positions,
+                limit = 60
+            )
+        }
+    }
+
     val nominatingStars = remember {
         FootballCatalog.playerPool.filter {
             it.rarity == PlayerRarity.ICON || it.rarity == PlayerRarity.TOTW || it.rarity == PlayerRarity.HERO
-        }.take(6)
+        }.take(8)
     }
 
     Column(
@@ -209,6 +237,24 @@ fun PacksScreen(
 
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = showFc27Catalog,
+                                onClick = { showFc27Catalog = !showFc27Catalog },
+                                label = {
+                                    Text(
+                                        text = "قاعدة FC 27 (${fc27AllPlayers.size} نجم)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ChampionshipGold,
+                                    selectedLabelColor = StadiumMidnight
+                                ),
+                                modifier = Modifier.testTag("toggle_fc27_catalog")
+                            )
+                        }
                         items(MarketPosFilter.entries) { filter ->
                             FilterChip(
                                 selected = posFilter == filter,
@@ -223,31 +269,37 @@ fun PacksScreen(
                     }
                 }
 
-                items(marketListings, key = { "${it.name}_${it.club}" }) { player ->
-                    val canAfford = club.coins >= player.marketValueEur
-                    val bio = FootballCatalog.getBio(player.name, player.age)
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = StadiumCard,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(
-                                1.dp,
-                                if (player.rarity == PlayerRarity.ICON) ChampionshipGold.copy(alpha = 0.6f) else StadiumBorder,
-                                RoundedCornerShape(18.dp)
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                if (!showFc27Catalog) {
+                    items(marketListings, key = { "${it.name}_${it.club}" }) { player ->
+                        val canAfford = club.coins >= player.marketValueEur
+                        val bio = FootballCatalog.getBio(player.name, player.age)
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = StadiumCard,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(
+                                    1.dp,
+                                    if (player.rarity == PlayerRarity.ICON) ChampionshipGold.copy(alpha = 0.6f) else StadiumBorder,
+                                    RoundedCornerShape(18.dp)
+                                )
                         ) {
                             Row(
+                                modifier = Modifier.padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                ClubCrestBadge(clubName = player.club, size = 38.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    PlayerPortraitAvatar(
+                                        playerName = player.name,
+                                        clubName = player.club,
+                                        size = 46.dp,
+                                        borderColor = if (player.rarity == PlayerRarity.ICON) ChampionshipGold else ElectricCyan
+                                    )
                                 Box(
                                     modifier = Modifier
                                         .size(44.dp)
@@ -311,18 +363,115 @@ fun PacksScreen(
                                 }
                             }
 
-                            Button(
-                                onClick = { onBuyMarketPlayer(player) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (canAfford) PitchEmerald else StadiumCardElevated,
-                                    contentColor = if (canAfford) StadiumMidnight else TextSecondary
-                                ),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("buy_market_${player.name}")
+                                Button(
+                                    onClick = { onBuyMarketPlayer(player) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (canAfford) PitchEmerald else StadiumCardElevated,
+                                        contentColor = if (canAfford) StadiumMidnight else TextSecondary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("buy_market_${player.name}")
+                                ) {
+                                    Icon(Icons.Filled.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("شراء", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (fc27SearchResults.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "نتائج قاعدة بيانات EA SPORTS FC 27 (${fc27SearchResults.size})",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ElectricCyan,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                    items(fc27SearchResults, key = { "fc27_${it.id}" }) { fcPlayer ->
+                        val tpl = remember(fcPlayer.id) { fcPlayer.toPlayerTemplate() }
+                        val canAfford = club.coins >= tpl.marketValueEur
+                        val topStyle = fcPlayer.playstyles.firstOrNull { it.endsWith("+") } ?: fcPlayer.playstyles.firstOrNull()
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = StadiumCard,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, ElectricCyan.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(Icons.Filled.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("شراء", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    PlayerPortraitAvatar(
+                                        playerName = fcPlayer.name,
+                                        clubName = fcPlayer.club,
+                                        size = 46.dp,
+                                        borderColor = ChampionshipGold
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(ChampionshipGold.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = fcPlayer.ovr.toString(),
+                                                fontFamily = OutfitFontFamily,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = 15.sp,
+                                                color = ChampionshipGold,
+                                                lineHeight = 15.sp
+                                            )
+                                            Text(
+                                                text = fcPlayer.position,
+                                                fontFamily = OutfitFontFamily,
+                                                fontSize = 9.sp,
+                                                color = ElectricCyan,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                    Column {
+                                        Text(fcPlayer.name, fontWeight = FontWeight.Bold, color = TextPrimary)
+                                        Text(
+                                            text = "${fcPlayer.club} • ${fcPlayer.league} • ${fcPlayer.birthdate}",
+                                            fontSize = 10.sp,
+                                            color = TextSecondary
+                                        )
+                                        Text(
+                                            text = "السعر: ${formatEuroValue(tpl.marketValueEur)}" + (topStyle?.let { " • $it" } ?: ""),
+                                            fontFamily = OutfitFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = if (canAfford) PitchEmerald else ChampionshipGold
+                                        )
+                                    }
+                                }
+
+                                Button(
+                                    onClick = { onBuyMarketPlayer(tpl) },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (canAfford) PitchEmerald else StadiumCardElevated,
+                                        contentColor = if (canAfford) StadiumMidnight else TextSecondary
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.testTag("buy_fc27_${fcPlayer.id}")
+                                ) {
+                                    Icon(Icons.Filled.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("شراء", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
@@ -370,8 +519,13 @@ fun PacksScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            ClubCrestBadge(clubName = star.club, size = 24.dp)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            PlayerPortraitAvatar(
+                                                playerName = star.name,
+                                                clubName = star.club,
+                                                size = 38.dp,
+                                                borderColor = ElectricCyan
+                                            )
                                             Text(
                                                 text = "OVR ${star.ovr}",
                                                 fontFamily = OutfitFontFamily,
@@ -505,6 +659,7 @@ fun PacksScreen(
                 shape = RoundedCornerShape(24.dp),
                 color = StadiumCard,
                 modifier = Modifier
+                    .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .padding(16.dp)
                     .border(2.dp, ChampionshipGold, RoundedCornerShape(24.dp))
@@ -516,11 +671,12 @@ fun PacksScreen(
                                 listOf(ChampionshipGold.copy(alpha = 0.2f), StadiumMidnight)
                             )
                         )
-                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp)
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

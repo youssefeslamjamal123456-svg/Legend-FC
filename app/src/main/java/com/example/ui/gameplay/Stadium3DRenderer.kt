@@ -56,7 +56,7 @@ class Camera3D(
     val forward: Vec3 = (lookAt - eye).normalized()
     val right: Vec3 = forward.cross(Vec3(0f, 1f, 0f)).normalized()
     val up: Vec3 = right.cross(forward).normalized()
-    val focal: Float = width * 1.05f
+    val focal: Float = minOf(width * 0.90f, height * 1.65f)
     private val nearZ = 1.2f
 
     fun toCameraSpace(p: Vec3): Vec3 {

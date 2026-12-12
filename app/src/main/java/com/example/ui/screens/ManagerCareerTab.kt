@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -62,6 +65,7 @@ import com.example.ui.NegotiationStage
 import com.example.ui.NegotiationState
 import com.example.ui.SquadRole
 import com.example.ui.components.ClubCrestBadge
+import com.example.ui.components.PlayerPortraitAvatar
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ErrorCrimson
@@ -267,7 +271,12 @@ fun ManagerCareerTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                ClubCrestBadge(clubName = target.club, size = 36.dp)
+                                PlayerPortraitAvatar(
+                                    playerName = target.name,
+                                    clubName = target.club,
+                                    size = 44.dp,
+                                    borderColor = ChampionshipGold
+                                )
                                 Box(
                                     modifier = Modifier
                                         .size(42.dp)
@@ -467,8 +476,14 @@ fun ManagerCareerTab(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                PlayerPortraitAvatar(
+                                    playerName = player.name,
+                                    clubName = career.managedClub,
+                                    size = 42.dp,
+                                    borderColor = PitchEmerald
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text(player.name, fontWeight = FontWeight.Bold, color = TextPrimary)
@@ -632,7 +647,12 @@ fun ManagerCareerTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                ClubCrestBadge(clubName = legend.club, size = 36.dp)
+                                PlayerPortraitAvatar(
+                                    playerName = legend.name,
+                                    clubName = legend.club,
+                                    size = 44.dp,
+                                    borderColor = ChampionshipGold
+                                )
                                 Column {
                                     Text(legend.name, fontWeight = FontWeight.Bold, color = TextPrimary)
                                     Text(
@@ -668,11 +688,14 @@ fun ManagerCareerTab(
                 shape = RoundedCornerShape(22.dp),
                 color = StadiumCard,
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .border(1.5.dp, ChampionshipGold, RoundedCornerShape(22.dp))
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -712,7 +735,12 @@ fun ManagerCareerTab(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ClubCrestBadge(clubName = negotiation.target.club, size = 34.dp)
+                        PlayerPortraitAvatar(
+                            playerName = negotiation.target.name,
+                            clubName = negotiation.target.club,
+                            size = 46.dp,
+                            borderColor = ChampionshipGold
+                        )
                         Column {
                             Text(
                                 text = "مفاوضات: ${negotiation.target.name}",

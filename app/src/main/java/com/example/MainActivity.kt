@@ -7,11 +7,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
@@ -28,6 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -62,8 +71,11 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.auth.AuthScreen
 import com.example.auth.signOut
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.GameRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.example.ui.GameViewModel
 import com.example.ui.UiState
 import com.example.ui.components.TopClubBar
@@ -120,6 +132,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppContent() {
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            Fc27Database.init(appContext)
+        }
+    }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -234,61 +252,115 @@ fun MainGameShell(
 
         is UiState.Success -> {
             val data = state.data
-            Scaffold(
-                containerColor = StadiumMidnight,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                topBar = {
-                    TopClubBar(
-                        club = data.club,
-                        clubOvr = data.clubOvr,
-                        onSignOutClick = {
-                            signOut(credentialManager = credentialManager, scope = scope)
-                        }
-                    )
-                },
-                bottomBar = {
-                    NavigationBar(
-                        containerColor = StadiumSurface,
-                        windowInsets = WindowInsets.navigationBars
-                    ) {
-                        bottomTabs.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTab(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.labelAr
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(StadiumMidnight)
+            ) {
+                val useRail = maxWidth > maxHeight || maxWidth >= 560.dp
+                Scaffold(
+                    containerColor = StadiumMidnight,
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+                    ),
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    topBar = {
+                        TopClubBar(
+                            club = data.club,
+                            clubOvr = data.clubOvr,
+                            onSignOutClick = {
+                                signOut(credentialManager = credentialManager, scope = scope)
+                            }
+                        )
+                    },
+                    bottomBar = {
+                        if (!useRail) {
+                            NavigationBar(
+                                containerColor = StadiumSurface,
+                                windowInsets = WindowInsets.navigationBars
+                            ) {
+                                bottomTabs.forEach { tab ->
+                                    val selected = currentRoute == tab.route
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { navigateTab(tab.route) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.labelAr
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = tab.labelAr,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = StadiumMidnight,
+                                            selectedTextColor = PitchEmerald,
+                                            indicatorColor = PitchEmerald,
+                                            unselectedIconColor = TextSecondary,
+                                            unselectedTextColor = TextSecondary
+                                        ),
+                                        modifier = Modifier.testTag("nav_${tab.route}")
                                     )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.labelAr,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = StadiumMidnight,
-                                    selectedTextColor = PitchEmerald,
-                                    indicatorColor = PitchEmerald,
-                                    unselectedIconColor = TextSecondary,
-                                    unselectedTextColor = TextSecondary
-                                ),
-                                modifier = Modifier.testTag("nav_${tab.route}")
-                            )
+                                }
+                            }
                         }
                     }
-                }
-            ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = ROUTE_HOME,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
+                ) { innerPadding ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        if (useRail) {
+                            NavigationRail(
+                                containerColor = StadiumSurface,
+                                windowInsets = WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Start + WindowInsetsSides.Bottom
+                                ),
+                                modifier = Modifier.fillMaxHeight()
+                            ) {
+                                bottomTabs.forEach { tab ->
+                                    val selected = currentRoute == tab.route
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = { navigateTab(tab.route) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = tab.labelAr
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = tab.labelAr,
+                                                fontSize = 10.sp,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        colors = NavigationRailItemDefaults.colors(
+                                            selectedIconColor = StadiumMidnight,
+                                            selectedTextColor = PitchEmerald,
+                                            indicatorColor = PitchEmerald,
+                                            unselectedIconColor = TextSecondary,
+                                            unselectedTextColor = TextSecondary
+                                        ),
+                                        modifier = Modifier.testTag("nav_${tab.route}")
+                                    )
+                                }
+                            }
+                        }
+                        NavHost(
+                            navController = navController,
+                            startDestination = ROUTE_HOME,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
                     composable(ROUTE_HOME) {
                         HomeHubScreen(
                             data = data,
@@ -463,6 +535,8 @@ fun MainGameShell(
                         )
                     }
                 }
+                }
+            }
             }
 
             playableMatch?.let { session ->

@@ -44,6 +44,7 @@ import com.example.data.CareerState
 import com.example.data.FootballCatalog
 import com.example.data.formatEuroValue
 import com.example.ui.components.ClubCrestBadge
+import com.example.ui.components.PlayerPortraitAvatar
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.OutfitFontFamily
@@ -80,7 +81,16 @@ fun AgentCareerTab(
     onPlayClientMatch: () -> Unit
 ) {
     val featuredClients = FootballCatalog.playerPool.filter {
-        it.name in listOf("لامين يامال", "جود بيلينجهام", "عمر مرموش", "محمد صلاح", "كيليان مبابي", "إندريك")
+        it.name in listOf(
+            "كريستيانو رونالدو",
+            "ليونيل ميسي",
+            "لامين يامال",
+            "جود بيلينجهام",
+            "عمر مرموش",
+            "محمد صلاح",
+            "كيليان مبابي",
+            "إندريك"
+        )
     }
 
     LazyColumn(
@@ -107,7 +117,12 @@ fun AgentCareerTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ClubCrestBadge(clubName = career.playerClub, size = 46.dp)
+                            PlayerPortraitAvatar(
+                                playerName = career.playerName,
+                                clubName = career.playerClub,
+                                size = 54.dp,
+                                borderColor = ElectricCyan
+                            )
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(Icons.Filled.BusinessCenter, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(16.dp))
@@ -169,8 +184,17 @@ fun AgentCareerTab(
                             }
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                ClubCrestBadge(clubName = star.club, size = 26.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PlayerPortraitAvatar(
+                                    playerName = star.name,
+                                    clubName = star.club,
+                                    size = 38.dp,
+                                    borderColor = ChampionshipGold
+                                )
                                 Text("OVR ${star.ovr}", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, color = ChampionshipGold)
                             }
                             Text(star.name, fontWeight = FontWeight.Bold, color = TextPrimary, maxLines = 1)

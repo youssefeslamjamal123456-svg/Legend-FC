@@ -6,6 +6,10 @@ on:
       - "**"
   workflow_dispatch:
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -27,27 +31,20 @@ jobs:
       - name: Set up Android SDK 36.1 & Accept Licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$SDK_DIR/licenses"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          SDKMGR="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -z "$SDKMGR" ]; then
-            mkdir -p /tmp/ct
-            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d /tmp/ct
-            SDKMGR="/tmp/ct/cmdline-tools/bin/sdkmanager"
-          fi
-          mkdir -p "$SDK_DIR/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" >> "$SDK_DIR/licenses/android-sdk-license"
+
+          mkdir -p /tmp/ct
+          curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+          unzip -qo /tmp/cmdline-tools.zip -d /tmp/ct
+          SDKMGR="/tmp/ct/cmdline-tools/bin/sdkmanager"
+
+          printf "\n24333f8a63b6825ea5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" >> "$SDK_DIR/licenses/android-sdk-license"
           yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
-          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          if ! yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36.1"; then
-            mkdir -p /tmp/ct
-            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -qo /tmp/cmdline-tools.zip -d /tmp/ct
-            SDKMGR="/tmp/ct/cmdline-tools/bin/sdkmanager"
-            yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
-            yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36.1"
-          fi
+
+          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36.1" "build-tools;36.0.0"
+          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36" "build-tools;36.1.0" > /dev/null 2>&1 || true
           ls -la "$SDK_DIR/platforms/android-36.1/android.jar"
 
       - name: Set up Gradle
@@ -76,16 +73,26 @@ jobs:
             chmod +x gradlew
             GRADLE_CMD="./gradlew"
           else
-            GRADLE_CMD="gradle"
+            mkdir -p /tmp/gradle
+            curl -sSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle/gradle.zip
+            unzip -qo /tmp/gradle/gradle.zip -d /tmp/gradle
+            GRADLE_CMD="/tmp/gradle/gradle-9.3.1/bin/gradle"
           fi
-          if ! $GRADLE_CMD assembleDebug --no-daemon --no-configuration-cache --no-parallel \
+          "$GRADLE_CMD" :app:assembleDebug --no-daemon --no-configuration-cache --no-parallel --console=plain \
             -Dorg.gradle.workers.max=2 \
-            -Dkotlin.compiler.execution.strategy=daemon \
-            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8" \
-            2>&1 | tee gradle-build.log; then
-            echo "=== FAILURE SUMMARY ==="
-            grep -A 40 "FAILURE:" gradle-build.log || tail -n 60 gradle-build.log
-            exit 1
+            "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" \
+            2>&1 | tee gradle-build.log
+
+      - name: Show exact error
+        if: failure()
+        run: |
+          if [ -f gradle-build.log ]; then
+            echo "--- LAST TASKS & ERROR ---"
+            grep -nE "^(> Task |e:|FAILURE:|\* What went wrong:|Caused by:|Execution failed|A failure occurred)" gradle-build.log | tail -n 30 || true
+            echo "--- RAW TAIL ---"
+            tail -n 35 gradle-build.log
+          else
+            echo "No gradle-build.log generated."
           fi
 
       - name: Upload Gradle log on failure

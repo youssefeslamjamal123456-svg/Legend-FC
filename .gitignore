@@ -18,4 +18,9 @@ local.properties
 debug.keystore
 .android-preview/
 *-debug.log
+.build-outputs/
+*.apk
+*.aab
+gradle-build.log
+public/assets/aistudio/
 

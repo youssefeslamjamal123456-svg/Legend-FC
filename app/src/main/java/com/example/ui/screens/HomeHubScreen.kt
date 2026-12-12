@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -119,9 +122,9 @@ fun HomeHubScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(252.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .border(1.5.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                    .height(188.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(1.5.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_legend_cover),
@@ -431,10 +434,16 @@ fun HomeHubScreen(
                 shape = RoundedCornerShape(22.dp),
                 color = StadiumCard,
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .border(1.5.dp, PitchEmerald, RoundedCornerShape(22.dp))
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("مباراة سريعة (Kick-Off 3D)", style = MaterialTheme.typography.titleLarge, color = ChampionshipGold)
 
                     Text("فريقك:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PitchEmerald)
@@ -508,10 +517,16 @@ fun HomeHubScreen(
                 shape = RoundedCornerShape(22.dp),
                 color = StadiumCard,
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .border(1.5.dp, ElectricCyan, RoundedCornerShape(22.dp))
             ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("اللعب ضد الأصدقاء (1 ضد 1)", style = MaterialTheme.typography.titleLarge, color = ElectricCyan)
 
                     Row(

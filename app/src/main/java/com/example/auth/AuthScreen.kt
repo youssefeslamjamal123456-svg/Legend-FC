@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -115,162 +118,282 @@ fun AuthScreen(
                 )
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 20.dp)
-                .widthIn(max = 520.dp)
-                .align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 24.dp, vertical = 14.dp)
         ) {
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Crest Logo & Branding
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
+            val isWide = maxWidth > maxHeight || maxWidth >= 560.dp
+            if (isWide) {
+                Row(
                     modifier = Modifier
-                        .size(116.dp)
-                        .clip(CircleShape)
-                        .border(2.5.dp, ChampionshipGold, CircleShape)
-                        .background(Color(0xFF0A1120)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_art),
-                        contentDescription = "شعار Legend FC",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "LEGEND FC",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = ChampionshipGold
-                )
-
-                Text(
-                    text = "أساطير كرة القدم • باكات • بطولات • كارير مود 3D",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = ElectricCyan,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Feature Highlights Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = StadiumCard.copy(alpha = 0.9f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, StadiumBorder, RoundedCornerShape(20.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    FeatureRow(
-                        icon = Icons.Filled.AutoAwesome,
-                        color = ChampionshipGold,
-                        text = "باكات أسطورية، لاعبين بأسعار يورو حقيقية وتشكيلة 4-3-3"
-                    )
-                    FeatureRow(
-                        icon = Icons.Filled.EmojiEvents,
-                        color = ElectricCyan,
-                        text = "بطولات وأحداث حية مع محاكي مباريات تفاعلي مباشر"
-                    )
-                    FeatureRow(
-                        icon = Icons.AutoMirrored.Filled.TrendingUp,
-                        color = PitchEmerald,
-                        text = "كارير اللاعب بنقاط Maverick و Virtuoso و Heartbeat"
-                    )
-                    FeatureRow(
-                        icon = Icons.Filled.SportsSoccer,
-                        color = ChampionshipGold,
-                        text = "كارير المدرب: انتقالات صيفية وشتوية وأكاديمية فريق الشباب"
-                    )
-                }
-            }
-
-            // Sign-In Action
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage ?: "",
-                        color = ErrorCrimson,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                }
-
-                Button(
-                    onClick = {
-                        errorMessage = null
-                        isLoading = true
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = credentialManager,
-                            onAuthSuccess = {
-                                isLoading = false
-                                onAuthSuccess()
+                    // Left: Crest, Branding & Sign-In Button
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = 420.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(CircleShape)
+                                .border(2.5.dp, ChampionshipGold, CircleShape)
+                                .background(Color(0xFF0A1120)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_art),
+                                contentDescription = "شعار Legend FC",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Text(
+                            text = "LEGEND FC",
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = ChampionshipGold
+                        )
+                        Text(
+                            text = "أساطير كرة القدم • باكات • بطولات • كارير مود 3D",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ElectricCyan,
+                            textAlign = TextAlign.Center
+                        )
+                        if (errorMessage != null) {
+                            Text(
+                                text = errorMessage ?: "",
+                                color = ErrorCrimson,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                errorMessage = null
+                                isLoading = true
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isLoading = false
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { msg ->
+                                        isLoading = false
+                                        errorMessage = msg
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isLoading = false
+                                    }
+                                )
                             },
-                            onAuthError = { msg ->
-                                isLoading = false
-                                errorMessage = msg
-                            },
-                            scope = scope,
-                            onAuthCancelled = {
-                                isLoading = false
+                            enabled = !isLoading && !isCheckingAuto,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PitchEmerald,
+                                contentColor = StadiumMidnight
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .testTag("google_sign_in_button")
+                        ) {
+                            if (isLoading || isCheckingAuto) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = StadiumMidnight,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = if (isCheckingAuto) "جاري التحقق من الحساب..." else "جاري تسجيل الدخول...",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Text(
+                                    text = "تسجيل الدخول بحساب Google وبدء اللعب",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                        )
-                    },
-                    enabled = !isLoading && !isCheckingAuto,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = PitchEmerald,
-                        contentColor = StadiumMidnight
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("google_sign_in_button")
-                ) {
-                    if (isLoading || isCheckingAuto) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = StadiumMidnight,
-                            strokeWidth = 2.5.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        }
                         Text(
-                            text = if (isCheckingAuto) "جاري التحقق من الحساب..." else "جاري تسجيل الدخول...",
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        Text(
-                            text = "تسجيل الدخول بحساب Google وبدء اللعب",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            text = "يتم حفظ ناديك، التشكيلة، الباكات، وتقدم الكارير مود تلقائياً على السحابة",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center
                         )
                     }
+
+                    // Right: Feature Highlights Card
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = StadiumCard.copy(alpha = 0.9f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .widthIn(max = 460.dp)
+                            .border(1.dp, StadiumBorder, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FeatureRow(
+                                icon = Icons.Filled.AutoAwesome,
+                                color = ChampionshipGold,
+                                text = "باكات أسطورية، لاعبين بأسعار يورو حقيقية وتشكيلة 4-3-3"
+                            )
+                            FeatureRow(
+                                icon = Icons.Filled.EmojiEvents,
+                                color = ElectricCyan,
+                                text = "بطولات وأحداث حية مع محاكي مباريات تفاعلي مباشر"
+                            )
+                            FeatureRow(
+                                icon = Icons.AutoMirrored.Filled.TrendingUp,
+                                color = PitchEmerald,
+                                text = "كارير اللاعب بنقاط Maverick و Virtuoso و Heartbeat"
+                            )
+                            FeatureRow(
+                                icon = Icons.Filled.SportsSoccer,
+                                color = ChampionshipGold,
+                                text = "كارير المدرب: انتقالات صيفية وشتوية وأكاديمية فريق الشباب"
+                            )
+                        }
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "يتم حفظ ناديك، التشكيلة، الباكات، وتقدم الكارير مود تلقائياً على السحابة",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    textAlign = TextAlign.Center
-                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 520.dp)
+                        .verticalScroll(rememberScrollState())
+                        .align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier = Modifier
+                                .size(100.dp)
+                                .clip(CircleShape)
+                                .border(2.5.dp, ChampionshipGold, CircleShape)
+                                .background(Color(0xFF0A1120)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_art),
+                                contentDescription = "شعار Legend FC",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "LEGEND FC",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = ChampionshipGold
+                        )
+                        Text(
+                            text = "أساطير كرة القدم • باكات • بطولات • كارير مود 3D",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ElectricCyan,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = StadiumCard.copy(alpha = 0.9f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, StadiumBorder, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FeatureRow(Icons.Filled.AutoAwesome, ChampionshipGold, "باكات أسطورية، لاعبين بأسعار يورو حقيقية وتشكيلة 4-3-3")
+                            FeatureRow(Icons.Filled.EmojiEvents, ElectricCyan, "بطولات وأحداث حية مع محاكي مباريات تفاعلي مباشر")
+                            FeatureRow(Icons.AutoMirrored.Filled.TrendingUp, PitchEmerald, "كارير اللاعب بنقاط Maverick و Virtuoso و Heartbeat")
+                            FeatureRow(Icons.Filled.SportsSoccer, ChampionshipGold, "كارير المدرب: انتقالات صيفية وشتوية وأكاديمية فريق الشباب")
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        if (errorMessage != null) {
+                            Text(
+                                text = errorMessage ?: "",
+                                color = ErrorCrimson,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(bottom = 10.dp)
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                errorMessage = null
+                                isLoading = true
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isLoading = false
+                                        onAuthSuccess()
+                                    },
+                                    onAuthError = { msg ->
+                                        isLoading = false
+                                        errorMessage = msg
+                                    },
+                                    scope = scope,
+                                    onAuthCancelled = {
+                                        isLoading = false
+                                    }
+                                )
+                            },
+                            enabled = !isLoading && !isCheckingAuto,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PitchEmerald,
+                                contentColor = StadiumMidnight
+                            ),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                                .testTag("google_sign_in_button")
+                        ) {
+                            if (isLoading || isCheckingAuto) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(22.dp),
+                                    color = StadiumMidnight,
+                                    strokeWidth = 2.5.dp
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = if (isCheckingAuto) "جاري التحقق من الحساب..." else "جاري تسجيل الدخول...",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Text(
+                                    text = "تسجيل الدخول بحساب Google وبدء اللعب",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

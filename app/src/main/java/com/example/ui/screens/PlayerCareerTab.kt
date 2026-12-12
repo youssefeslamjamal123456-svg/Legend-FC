@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -53,6 +55,7 @@ import com.example.data.CareerDilemma
 import com.example.data.CareerState
 import com.example.data.PersonalityType
 import com.example.data.formatEuroValue
+import com.example.ui.components.PlayerPortraitAvatar
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.HeartbeatEmerald
@@ -143,18 +146,29 @@ fun PlayerCareerTab(
                         }
                     }
 
-                    Column {
-                        Text(career.playerName, style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-                        Text(
-                            text = "${career.playerClub} • القيمة السوقية: ${formatEuroValue(career.playerMarketValueEur)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PitchEmerald
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        PlayerPortraitAvatar(
+                            playerName = career.playerName,
+                            clubName = career.playerClub,
+                            size = 56.dp,
+                            borderColor = ChampionshipGold
                         )
-                        Text(
-                            text = "المباريات: ${career.playerMatches} • الأهداف: ${career.playerGoals} • التمريرات الحاسمة: ${career.playerAssists}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
+                        Column {
+                            Text(career.playerName, style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+                            Text(
+                                text = "${career.playerClub} • القيمة السوقية: ${formatEuroValue(career.playerMarketValueEur)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = PitchEmerald
+                            )
+                            Text(
+                                text = "المباريات: ${career.playerMatches} • الأهداف: ${career.playerGoals} • التمريرات الحاسمة: ${career.playerAssists}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
                     }
                 }
             }
@@ -349,7 +363,10 @@ fun PlayerCareerTab(
             containerColor = StadiumCard,
             title = { Text("تعديل بيانات لاعب الكارير", color = TextPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -44,13 +53,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.data.ClubProfile
 import com.example.data.CrestPattern
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
+import com.example.data.PlayerPhotoResolver
 import com.example.data.PlayerRarity
 import com.example.data.SquadPlayer
 import com.example.data.formatCoins
 import com.example.data.formatEuroValue
+import kotlinx.coroutines.launch
 import com.example.ui.theme.CardBronzeBg
 import com.example.ui.theme.CardGoldBg
 import com.example.ui.theme.CardHeroPurple
@@ -167,6 +181,108 @@ fun ClubCrestBadge(
 }
 
 @Composable
+fun PlayerPortraitAvatar(
+    playerName: String,
+    clubName: String,
+    size: Dp = 54.dp,
+    borderColor: Color = ChampionshipGold,
+    showClubBadge: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val primaryUrl = remember(playerName) { PlayerPhotoResolver.primaryPortraitUrl(playerName) }
+    var activeUrl by remember(playerName, primaryUrl) { mutableStateOf(primaryUrl) }
+    var triedFallback by remember(playerName) { mutableStateOf(false) }
+    var isLoaded by remember(playerName) { mutableStateOf(false) }
+
+    LaunchedEffect(playerName, activeUrl, triedFallback) {
+        if (activeUrl == null && !triedFallback) {
+            triedFallback = true
+            PlayerPhotoResolver.resolveFallbackPortraitUrl(playerName)?.let { resolved ->
+                activeUrl = resolved
+                isLoaded = false
+            }
+        }
+    }
+
+    val initials = remember(playerName) {
+        playerName.split(" ")
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.take(1) }
+            .uppercase()
+            .ifEmpty { "FC" }
+    }
+
+    Box(modifier = modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(StadiumCardElevated, StadiumSurface)
+                    )
+                )
+                .border(1.5.dp, borderColor.copy(alpha = 0.85f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!isLoaded) {
+                Text(
+                    text = initials,
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = (size.value * 0.30f).coerceIn(10f, 22f).sp,
+                    color = borderColor.copy(alpha = 0.9f),
+                    maxLines = 1
+                )
+            }
+            val currentUrl = activeUrl
+            if (!currentUrl.isNullOrBlank()) {
+                val request = remember(currentUrl) {
+                    ImageRequest.Builder(context)
+                        .data(currentUrl)
+                        .addHeader("User-Agent", "LegendFC-Android/1.0 (https://legendfc.app)")
+                        .crossfade(true)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = playerName,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    onSuccess = { isLoaded = true },
+                    onError = {
+                        isLoaded = false
+                        if (!triedFallback) {
+                            triedFallback = true
+                            scope.launch {
+                                val fallback = PlayerPhotoResolver.resolveFallbackPortraitUrl(playerName)
+                                if (!fallback.isNullOrBlank() && fallback != currentUrl) {
+                                    activeUrl = fallback
+                                }
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+
+        if (showClubBadge) {
+            ClubCrestBadge(
+                clubName = clubName,
+                size = (size.value * 0.38f).coerceIn(16f, 26f).dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun TopClubBar(
     club: ClubProfile,
     clubOvr: Int,
@@ -182,7 +298,7 @@ fun TopClubBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -191,7 +307,7 @@ fun TopClubBar(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    ClubCrestBadge(clubName = club.clubName, size = 40.dp)
+                    ClubCrestBadge(clubName = club.clubName, size = 34.dp)
                     Column {
                         Text(
                             text = club.clubName,
@@ -359,7 +475,13 @@ fun FutPlayerCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            ClubCrestBadge(clubName = player.club, size = 38.dp)
+            PlayerPortraitAvatar(
+                playerName = player.name,
+                clubName = player.club,
+                size = 58.dp,
+                borderColor = accentColor,
+                showClubBadge = true
+            )
 
             Spacer(modifier = Modifier.height(6.dp))
 

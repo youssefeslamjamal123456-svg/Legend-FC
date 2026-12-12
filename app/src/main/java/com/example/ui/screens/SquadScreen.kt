@@ -6,13 +6,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.Formation
 import com.example.data.SquadPlayer
@@ -61,6 +66,7 @@ import com.example.data.formatEuroValue
 import com.example.ui.GameDashboardData
 import com.example.ui.components.ClubCrestBadge
 import com.example.ui.components.FutPlayerCard
+import com.example.ui.components.PlayerPortraitAvatar
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.OutfitFontFamily
@@ -74,7 +80,7 @@ import com.example.ui.theme.StadiumMidnight
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SquadScreen(
     data: GameDashboardData,
@@ -103,138 +109,181 @@ fun SquadScreen(
     ) {
         val clubValuation = data.squad.sumOf { it.marketValueEur }
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("الألتيميت تيم • التشكيلة وتطوير الطاقات", style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-                    Text("قيمة النادي: ${formatEuroValue(clubValuation)} • اضغط على أي لاعب لعرض تاريخه وتطويره", style = MaterialTheme.typography.bodyMedium, color = PitchEmerald)
-                }
-                Text(
-                    text = "OVR ${data.clubOvr}",
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 24.sp,
-                    color = ChampionshipGold
-                )
-            }
-        }
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val isWide = maxWidth >= 560.dp
+                val pitchComposable: @Composable (Modifier) -> Unit = { pitchModifier ->
+                    Box(
+                        modifier = pitchModifier
+                            .height(if (isWide) 304.dp else 360.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Brush.verticalGradient(listOf(PitchTurfLight, PitchTurfDark)))
+                            .border(2.dp, PitchEmerald.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val lineColor = Color.White.copy(alpha = 0.22f)
+                            val stroke = Stroke(width = 3f)
+                            drawRect(color = lineColor, topLeft = Offset(20f, 20f), size = Size(size.width - 40f, size.height - 40f), style = stroke)
+                            drawLine(color = lineColor, start = Offset(20f, size.height / 2f), end = Offset(size.width - 20f, size.height / 2f), strokeWidth = 3f)
+                            drawCircle(color = lineColor, radius = 52f, center = Offset(size.width / 2f, size.height / 2f), style = stroke)
+                            drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, 20f), size = Size(size.width * 0.52f, 56f), style = stroke)
+                            drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, size.height - 76f), size = Size(size.width * 0.52f, 56f), style = stroke)
+                        }
 
-        // Formation Selector
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Formation.entries.forEach { form ->
-                    val selected = form.code == data.club.formation
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onChangeFormation(form.code) },
-                        label = { Text(form.code, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PitchEmerald,
-                            selectedLabelColor = StadiumMidnight
-                        ),
-                        modifier = Modifier.testTag("formation_${form.code}")
-                    )
-                }
-            }
-        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                listOf(8, 9, 10).forEach { slot ->
+                                    val starter = startersBySlot[slot]
+                                    PitchPlayerNode(
+                                        expectedPos = formation.slots.getOrElse(slot) { "ST" },
+                                        player = starter,
+                                        onClick = {
+                                            if (starter != null) {
+                                                inspectedPlayerId = starter.id
+                                                inspectedSlotIndex = slot
+                                            } else {
+                                                selectedSlotForSwap = slot
+                                            }
+                                        }
+                                    )
+                                }
+                            }
 
-        // Interactive Pitch
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(410.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.verticalGradient(listOf(PitchTurfLight, PitchTurfDark)))
-                    .border(2.dp, PitchEmerald.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val lineColor = Color.White.copy(alpha = 0.22f)
-                    val stroke = Stroke(width = 3f)
-                    drawRect(color = lineColor, topLeft = Offset(24f, 24f), size = Size(size.width - 48f, size.height - 48f), style = stroke)
-                    drawLine(color = lineColor, start = Offset(24f, size.height / 2f), end = Offset(size.width - 24f, size.height / 2f), strokeWidth = 3f)
-                    drawCircle(color = lineColor, radius = 64f, center = Offset(size.width / 2f, size.height / 2f), style = stroke)
-                    drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, 24f), size = Size(size.width * 0.52f, 70f), style = stroke)
-                    drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, size.height - 94f), size = Size(size.width * 0.52f, 70f), style = stroke)
-                }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                listOf(5, 6, 7).forEach { slot ->
+                                    val starter = startersBySlot[slot]
+                                    PitchPlayerNode(
+                                        expectedPos = formation.slots.getOrElse(slot) { "CM" },
+                                        player = starter,
+                                        onClick = {
+                                            if (starter != null) {
+                                                inspectedPlayerId = starter.id
+                                                inspectedSlotIndex = slot
+                                            } else {
+                                                selectedSlotForSwap = slot
+                                            }
+                                        }
+                                    )
+                                }
+                            }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 14.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        listOf(8, 9, 10).forEach { slot ->
-                            val starter = startersBySlot[slot]
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                listOf(1, 2, 3, 4).forEach { slot ->
+                                    val starter = startersBySlot[slot]
+                                    PitchPlayerNode(
+                                        expectedPos = formation.slots.getOrElse(slot) { "CB" },
+                                        player = starter,
+                                        onClick = {
+                                            if (starter != null) {
+                                                inspectedPlayerId = starter.id
+                                                inspectedSlotIndex = slot
+                                            } else {
+                                                selectedSlotForSwap = slot
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            val gk = startersBySlot[0]
                             PitchPlayerNode(
-                                expectedPos = formation.slots.getOrElse(slot) { "ST" },
-                                player = starter,
+                                expectedPos = "GK",
+                                player = gk,
                                 onClick = {
-                                    if (starter != null) {
-                                        inspectedPlayerId = starter.id
-                                        inspectedSlotIndex = slot
+                                    if (gk != null) {
+                                        inspectedPlayerId = gk.id
+                                        inspectedSlotIndex = 0
                                     } else {
-                                        selectedSlotForSwap = slot
+                                        selectedSlotForSwap = 0
                                     }
                                 }
                             )
                         }
                     }
+                }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        listOf(5, 6, 7).forEach { slot ->
-                            val starter = startersBySlot[slot]
-                            PitchPlayerNode(
-                                expectedPos = formation.slots.getOrElse(slot) { "CM" },
-                                player = starter,
-                                onClick = {
-                                    if (starter != null) {
-                                        inspectedPlayerId = starter.id
-                                        inspectedSlotIndex = slot
-                                    } else {
-                                        selectedSlotForSwap = slot
-                                    }
-                                }
+                val controlsComposable: @Composable (Modifier) -> Unit = { ctrlModifier ->
+                    Column(
+                        modifier = ctrlModifier,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("الألتيميت تيم • التشكيلة والتطوير", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                                Text("قيمة النادي: ${formatEuroValue(clubValuation)}", style = MaterialTheme.typography.bodyMedium, color = PitchEmerald)
+                            }
+                            Text(
+                                text = "OVR ${data.clubOvr}",
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 22.sp,
+                                color = ChampionshipGold
                             )
                         }
-                    }
 
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        listOf(1, 2, 3, 4).forEach { slot ->
-                            val starter = startersBySlot[slot]
-                            PitchPlayerNode(
-                                expectedPos = formation.slots.getOrElse(slot) { "CB" },
-                                player = starter,
-                                onClick = {
-                                    if (starter != null) {
-                                        inspectedPlayerId = starter.id
-                                        inspectedSlotIndex = slot
-                                    } else {
-                                        selectedSlotForSwap = slot
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = StadiumCard,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, StadiumBorder, RoundedCornerShape(16.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("خطة اللعب الحالية", style = MaterialTheme.typography.titleSmall, color = ElectricCyan)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Formation.entries.forEach { form ->
+                                        val selected = form.code == data.club.formation
+                                        FilterChip(
+                                            selected = selected,
+                                            onClick = { onChangeFormation(form.code) },
+                                            label = { Text(form.code, fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = PitchEmerald,
+                                                selectedLabelColor = StadiumMidnight
+                                            ),
+                                            modifier = Modifier.testTag("formation_${form.code}")
+                                        )
                                     }
                                 }
-                            )
-                        }
-                    }
-
-                    val gk = startersBySlot[0]
-                    PitchPlayerNode(
-                        expectedPos = "GK",
-                        player = gk,
-                        onClick = {
-                            if (gk != null) {
-                                inspectedPlayerId = gk.id
-                                inspectedSlotIndex = 0
-                            } else {
-                                selectedSlotForSwap = 0
+                                Text(
+                                    text = "اضغط على أي لاعب في الملعب لعرض بطاقته وتاريخه وتطوير طاقاته أو تبديله.",
+                                    fontSize = 11.sp,
+                                    color = TextSecondary
+                                )
                             }
                         }
-                    )
+                    }
+                }
+
+                if (isWide) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        controlsComposable(Modifier.weight(0.92f))
+                        pitchComposable(Modifier.weight(1.38f))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        controlsComposable(Modifier.fillMaxWidth())
+                        pitchComposable(Modifier.fillMaxWidth())
+                    }
                 }
             }
         }
@@ -286,7 +335,12 @@ fun SquadScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            ClubCrestBadge(clubName = player.club, size = 38.dp)
+                            PlayerPortraitAvatar(
+                                playerName = player.name,
+                                clubName = player.club,
+                                size = 44.dp,
+                                borderColor = ChampionshipGold
+                            )
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
@@ -349,7 +403,7 @@ fun SquadScreen(
                 )
                 val candidates = data.squad.filter { it.slotIndex != selectedSlotForSwap }
                 LazyColumn(
-                    modifier = Modifier.height(320.dp),
+                    modifier = Modifier.heightIn(max = 220.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(candidates, key = { it.id }) { candidate ->
@@ -369,7 +423,12 @@ fun SquadScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    ClubCrestBadge(clubName = candidate.club, size = 34.dp)
+                                    PlayerPortraitAvatar(
+                                        playerName = candidate.name,
+                                        clubName = candidate.club,
+                                        size = 38.dp,
+                                        borderColor = PitchEmerald
+                                    )
                                     Text(
                                         text = candidate.ovr.toString(),
                                         fontFamily = OutfitFontFamily,
@@ -414,7 +473,8 @@ fun SquadScreen(
             ) {
                 FutPlayerCard(player = p, modifier = Modifier.width(200.dp))
 
-                // Birth Date, Age, Retirement Status
+                // Birth Date, Age, Retirement Status & Real FC 27 PlayStyles
+                val fc27Meta = remember(p.name) { Fc27Database.findByName(p.name) }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = StadiumMidnight,
@@ -422,10 +482,10 @@ fun SquadScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "تاريخ الميلاد: ${bio.birthDateAr}" + (templateAge?.let { " • السن: $it سنة" } ?: ""),
+                            text = "تاريخ الميلاد: ${fc27Meta?.birthdate?.replace('-', '/') ?: bio.birthDateAr}" + (templateAge?.let { " • السن: $it سنة" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = ElectricCyan,
                             fontWeight = FontWeight.Bold
@@ -435,6 +495,46 @@ fun SquadScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (bio.retiredYear != null) ChampionshipGold else PitchEmerald
                         )
+                        if (fc27Meta != null) {
+                            val footAr = if (fc27Meta.preferredFoot.equals("Left", ignoreCase = true)) "اليسرى" else "اليمنى"
+                            Text(
+                                text = "المهارات: ${fc27Meta.skillMoves}★ • القدم الضعيفة: ${fc27Meta.weakFoot}★ • القدم المفضلة: $footAr",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                            if (fc27Meta.playstyles.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    fc27Meta.playstyles.take(6).forEach { styleName ->
+                                        val isPlus = styleName.endsWith("+")
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isPlus) ChampionshipGold.copy(alpha = 0.22f)
+                                                    else ElectricCyan.copy(alpha = 0.14f)
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    if (isPlus) ChampionshipGold.copy(alpha = 0.65f) else ElectricCyan.copy(alpha = 0.35f),
+                                                    RoundedCornerShape(8.dp)
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = styleName,
+                                                fontFamily = OutfitFontFamily,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isPlus) ChampionshipGold else ElectricCyan
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -559,32 +659,55 @@ private fun PitchPlayerNode(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(74.dp)
+            .width(76.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(2.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(StadiumMidnight.copy(alpha = 0.88f))
-                .border(1.5.dp, if (player != null) ChampionshipGold else TextSecondary, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = player?.ovr?.toString() ?: "--",
-                    fontFamily = OutfitFontFamily,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.sp,
-                    color = ChampionshipGold,
-                    lineHeight = 14.sp
+        if (player != null) {
+            Box(
+                modifier = Modifier.size(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                PlayerPortraitAvatar(
+                    playerName = player.name,
+                    clubName = player.club,
+                    size = 44.dp,
+                    borderColor = ChampionshipGold,
+                    showClubBadge = false
                 )
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(StadiumMidnight.copy(alpha = 0.92f))
+                        .border(1.dp, ChampionshipGold.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = "${player.ovr} ${player.position}",
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 8.sp,
+                        color = ChampionshipGold,
+                        maxLines = 1
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(StadiumMidnight.copy(alpha = 0.88f))
+                    .border(1.5.dp, TextSecondary, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
-                    text = player?.position ?: expectedPos,
+                    text = expectedPos,
                     fontFamily = OutfitFontFamily,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
                     color = ElectricCyan
                 )
             }
