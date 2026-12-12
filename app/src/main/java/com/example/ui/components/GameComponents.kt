@@ -1,0 +1,440 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.ClubProfile
+import com.example.data.CrestPattern
+import com.example.data.FootballCatalog
+import com.example.data.PlayerRarity
+import com.example.data.SquadPlayer
+import com.example.data.formatCoins
+import com.example.data.formatEuroValue
+import com.example.ui.theme.CardBronzeBg
+import com.example.ui.theme.CardGoldBg
+import com.example.ui.theme.CardHeroPurple
+import com.example.ui.theme.CardIconBorder
+import com.example.ui.theme.CardIconGold
+import com.example.ui.theme.CardSilverBg
+import com.example.ui.theme.CardTotwBg
+import com.example.ui.theme.CardTotwGold
+import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.PitchEmerald
+import com.example.ui.theme.StadiumBorder
+import com.example.ui.theme.StadiumCardElevated
+import com.example.ui.theme.StadiumSurface
+import com.example.ui.theme.TextPrimary
+import com.example.ui.theme.TextSecondary
+
+@Composable
+fun ClubCrestBadge(
+    clubName: String,
+    size: Dp = 38.dp,
+    modifier: Modifier = Modifier
+) {
+    val style = FootballCatalog.crestForClub(clubName)
+    val primary = Color(style.primaryHex)
+    val secondary = Color(style.secondaryHex)
+    val accent = Color(style.accentHex)
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
+            val shield = Path().apply {
+                moveTo(w * 0.5f, h * 0.04f)
+                lineTo(w * 0.92f, h * 0.16f)
+                cubicTo(w * 0.92f, h * 0.58f, w * 0.78f, h * 0.84f, w * 0.5f, h * 0.97f)
+                cubicTo(w * 0.22f, h * 0.84f, w * 0.08f, h * 0.58f, w * 0.08f, h * 0.16f)
+                close()
+            }
+
+            clipPath(shield) {
+                drawRect(color = secondary)
+                when (style.pattern) {
+                    CrestPattern.STRIPES_VERT -> {
+                        val stripeW = w / 5f
+                        drawRect(color = primary, topLeft = Offset(stripeW * 0.5f, 0f), size = androidx.compose.ui.geometry.Size(stripeW, h))
+                        drawRect(color = primary, topLeft = Offset(stripeW * 2.5f, 0f), size = androidx.compose.ui.geometry.Size(stripeW, h))
+                    }
+                    CrestPattern.STRIPES_DIAG -> {
+                        val sash = Path().apply {
+                            moveTo(0f, h * 0.68f)
+                            lineTo(w * 0.68f, 0f)
+                            lineTo(w, 0f)
+                            lineTo(0f, h)
+                            close()
+                        }
+                        drawPath(sash, color = primary)
+                    }
+                    CrestPattern.HALVES -> {
+                        drawRect(color = primary, topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w * 0.5f, h))
+                    }
+                    CrestPattern.CHEVRON -> {
+                        val chev = Path().apply {
+                            moveTo(0f, h * 0.34f)
+                            lineTo(w * 0.5f, h * 0.60f)
+                            lineTo(w, h * 0.34f)
+                            lineTo(w, h * 0.54f)
+                            lineTo(w * 0.5f, h * 0.80f)
+                            lineTo(0f, h * 0.54f)
+                            close()
+                        }
+                        drawPath(chev, color = primary)
+                    }
+                    CrestPattern.CROWN -> {
+                        drawCircle(color = primary.copy(alpha = 0.24f), radius = w * 0.34f, center = Offset(w * 0.5f, h * 0.5f))
+                        val crown = Path().apply {
+                            moveTo(w * 0.28f, h * 0.28f)
+                            lineTo(w * 0.36f, h * 0.14f)
+                            lineTo(w * 0.50f, h * 0.24f)
+                            lineTo(w * 0.64f, h * 0.14f)
+                            lineTo(w * 0.72f, h * 0.28f)
+                            close()
+                        }
+                        drawPath(crown, color = accent)
+                    }
+                    CrestPattern.EAGLE, CrestPattern.STAR -> {
+                        drawCircle(color = primary.copy(alpha = 0.26f), radius = w * 0.33f, center = Offset(w * 0.5f, h * 0.52f))
+                        drawCircle(color = accent.copy(alpha = 0.85f), radius = w * 0.06f, center = Offset(w * 0.5f, h * 0.20f))
+                    }
+                }
+                // Dark scrim band for crisp monogram readability
+                drawRect(
+                    color = Color.Black.copy(alpha = 0.44f),
+                    topLeft = Offset(0f, h * 0.36f),
+                    size = androidx.compose.ui.geometry.Size(w, h * 0.28f)
+                )
+            }
+            drawPath(shield, color = accent, style = Stroke(width = (size.value * 0.055f).coerceAtLeast(1.8f)))
+        }
+
+        Text(
+            text = style.monogram.take(4),
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = (size.value * 0.26f).coerceIn(7f, 15f).sp,
+            color = Color.White,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+fun TopClubBar(
+    club: ClubProfile,
+    clubOvr: Int,
+    onSignOutClick: () -> Unit
+) {
+    Surface(
+        color = StadiumSurface.copy(alpha = 0.96f),
+        tonalElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    ClubCrestBadge(clubName = club.clubName, size = 40.dp)
+                    Column {
+                        Text(
+                            text = club.clubName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "OVR $clubOvr • ${club.formation}",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = PitchEmerald
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CurrencyPill(
+                        icon = Icons.Filled.MonetizationOn,
+                        value = formatCoins(club.coins),
+                        tint = ChampionshipGold
+                    )
+                    CurrencyPill(
+                        icon = Icons.Filled.Diamond,
+                        value = formatCoins(club.gems),
+                        tint = ElectricCyan
+                    )
+                    IconButton(
+                        onClick = onSignOutClick,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("sign_out_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = "تسجيل الخروج",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = StadiumBorder.copy(alpha = 0.6f))
+        }
+    }
+}
+
+@Composable
+fun CurrencyPill(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, tint: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(StadiumCardElevated)
+            .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(
+            text = value,
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            color = TextPrimary
+        )
+    }
+}
+
+@Composable
+fun FutPlayerCard(
+    player: SquadPlayer,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val rarity = PlayerRarity.fromRaw(player.rarity)
+    val bio = FootballCatalog.getBio(player.name)
+    val (bgBrush, accentColor, textColor) = when (rarity) {
+        PlayerRarity.ICON -> Triple(
+            Brush.verticalGradient(listOf(CardIconGold, Color(0xFFD6B978))),
+            CardIconBorder,
+            Color(0xFF1F1808)
+        )
+        PlayerRarity.TOTW -> Triple(
+            Brush.verticalGradient(listOf(CardTotwBg, Color(0xFF1F2937))),
+            CardTotwGold,
+            TextPrimary
+        )
+        PlayerRarity.HERO -> Triple(
+            Brush.verticalGradient(listOf(CardHeroPurple, Color(0xFF1E1B4B))),
+            ElectricCyan,
+            TextPrimary
+        )
+        PlayerRarity.GOLD -> Triple(
+            Brush.verticalGradient(listOf(CardGoldBg, Color(0xFF47350A))),
+            ChampionshipGold,
+            TextPrimary
+        )
+        PlayerRarity.SILVER -> Triple(
+            Brush.verticalGradient(listOf(CardSilverBg, Color(0xFF334155))),
+            Color(0xFFE2E8F0),
+            TextPrimary
+        )
+        PlayerRarity.BRONZE -> Triple(
+            Brush.verticalGradient(listOf(CardBronzeBg, Color(0xFF3E2312))),
+            Color(0xFFEDAA7E),
+            TextPrimary
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(bgBrush)
+            .border(1.5.dp, accentColor, RoundedCornerShape(16.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(10.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = player.ovr.toString(),
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 24.sp,
+                        color = textColor,
+                        lineHeight = 24.sp
+                    )
+                    Text(
+                        text = player.position,
+                        fontFamily = OutfitFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = accentColor
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.28f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (bio.retiredYear != null) "معتزل ${bio.retiredYear}" else rarity.labelAr,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            ClubCrestBadge(clubName = player.club, size = 38.dp)
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Text(
+                text = player.name,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "${player.nation} • ${player.club}",
+                fontSize = 10.sp,
+                color = textColor.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "مواليد ${bio.birthDateAr}",
+                fontFamily = OutfitFontFamily,
+                fontSize = 9.sp,
+                color = textColor.copy(alpha = 0.65f)
+            )
+
+            Spacer(modifier = Modifier.height(5.dp))
+            HorizontalDivider(color = accentColor.copy(alpha = 0.35f))
+            Spacer(modifier = Modifier.height(5.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MiniStat("PAC", player.pac, textColor)
+                MiniStat("SHO", player.sho, textColor)
+                MiniStat("PAS", player.pas, textColor)
+            }
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                MiniStat("DRI", player.dri, textColor)
+                MiniStat("DEF", player.def, textColor)
+                MiniStat("PHY", player.phy, textColor)
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = formatEuroValue(player.marketValueEur),
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                color = accentColor
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: Int, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = value.toString(),
+            fontFamily = OutfitFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            color = color
+        )
+        Text(
+            text = label,
+            fontFamily = OutfitFontFamily,
+            fontSize = 9.sp,
+            color = color.copy(alpha = 0.72f)
+        )
+    }
+}

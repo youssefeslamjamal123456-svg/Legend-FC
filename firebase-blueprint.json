@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "ClubProfile": {
+      "title": "ClubProfile",
+      "description": "User club profile, currency balances, formation, and match record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "clubName": { "type": "string", "description": "User club display name" },
+        "managerName": { "type": "string", "description": "User manager display name" },
+        "coins": { "type": "integer", "description": "Club coins balance" },
+        "gems": { "type": "integer", "description": "Premium gems balance" },
+        "formation": { "type": "string", "enum": ["4-3-3", "4-4-2", "4-2-3-1"] },
+        "clubMatchesPlayed": { "type": "integer" },
+        "clubWins": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "clubName", "managerName", "coins", "gems", "formation", "clubMatchesPlayed", "clubWins", "createdAt", "updatedAt"]
+    },
+    "SquadPlayer": {
+      "title": "SquadPlayer",
+      "description": "Owned player card in the user's Ultimate Club.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "position": { "type": "string", "enum": ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] },
+        "nation": { "type": "string" },
+        "club": { "type": "string" },
+        "ovr": { "type": "integer" },
+        "pot": { "type": "integer" },
+        "pac": { "type": "integer" },
+        "sho": { "type": "integer" },
+        "pas": { "type": "integer" },
+        "dri": { "type": "integer" },
+        "def": { "type": "integer" },
+        "phy": { "type": "integer" },
+        "rarity": { "type": "string", "enum": ["ICON", "TOTW", "HERO", "GOLD", "SILVER", "BRONZE"] },
+        "marketValueEur": { "type": "integer" },
+        "starter": { "type": "boolean" },
+        "slotIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "position", "nation", "club", "ovr", "pot", "pac", "sho", "pas", "dri", "def", "phy", "rarity", "marketValueEur", "starter", "slotIndex", "createdAt", "updatedAt"]
+    },
+    "CareerState": {
+      "title": "CareerState",
+      "description": "Player Career (Personality points: Maverick, Virtuoso, Heartbeat) and Manager Career state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "playerName": { "type": "string" },
+        "playerPosition": { "type": "string", "enum": ["ST", "CAM", "CM", "LW", "RW", "CB", "GK"] },
+        "playerNumber": { "type": "integer" },
+        "playerClub": { "type": "string" },
+        "playerOvr": { "type": "integer" },
+        "playerMarketValueEur": { "type": "integer" },
+        "maverickPoints": { "type": "integer" },
+        "virtuosoPoints": { "type": "integer" },
+        "heartbeatPoints": { "type": "integer" },
+        "playerMatches": { "type": "integer" },
+        "playerGoals": { "type": "integer" },
+        "playerAssists": { "type": "integer" },
+        "managedClub": { "type": "string" },
+        "transferBudgetEur": { "type": "integer" },
+        "wageBudgetEur": { "type": "integer" },
+        "currentMonth": { "type": "integer" },
+        "seasonYear": { "type": "integer" },
+        "leagueWins": { "type": "integer" },
+        "leagueDraws": { "type": "integer" },
+        "leagueLosses": { "type": "integer" },
+        "goalsFor": { "type": "integer" },
+        "goalsAgainst": { "type": "integer" },
+        "leaguePoints": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "playerName", "playerPosition", "playerNumber", "playerClub", "playerOvr", "playerMarketValueEur", "maverickPoints", "virtuosoPoints", "heartbeatPoints", "playerMatches", "playerGoals", "playerAssists", "managedClub", "transferBudgetEur", "wageBudgetEur", "currentMonth", "seasonYear", "leagueWins", "leagueDraws", "leagueLosses", "goalsFor", "goalsAgainst", "leaguePoints", "createdAt", "updatedAt"]
+    },
+    "ManagerPlayer": {
+      "title": "ManagerPlayer",
+      "description": "Senior squad player in Manager Career Mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "position": { "type": "string", "enum": ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] },
+        "nation": { "type": "string" },
+        "ovr": { "type": "integer" },
+        "pot": { "type": "integer" },
+        "marketValueEur": { "type": "integer" },
+        "wageEur": { "type": "integer" },
+        "youthGraduate": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "position", "nation", "ovr", "pot", "marketValueEur", "wageEur", "youthGraduate", "createdAt", "updatedAt"]
+    },
+    "YouthProspect": {
+      "title": "YouthProspect",
+      "description": "Youth Academy player in Manager Career Mode.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "position": { "type": "string", "enum": ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] },
+        "nation": { "type": "string" },
+        "scoutRegion": { "type": "string" },
+        "ovr": { "type": "integer" },
+        "potMin": { "type": "integer" },
+        "potMax": { "type": "integer" },
+        "marketValueEur": { "type": "integer" },
+        "promoted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "age", "position", "nation", "scoutRegion", "ovr", "potMin", "potMax", "marketValueEur", "promoted", "createdAt", "updatedAt"]
+    },
+    "EventProgress": {
+      "title": "EventProgress",
+      "description": "Progress in Live Events and Leagues.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventKey": { "type": "string" },
+        "stage": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "rewardClaimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventKey", "stage", "completed", "rewardClaimed", "createdAt", "updatedAt"]
+    },
+    "RetiredPlayer": {
+      "title": "RetiredPlayer",
+      "description": "Retired club veteran archived in Manager Career Hall of Legends.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "position": { "type": "string", "enum": ["GK", "LB", "CB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"] },
+        "nation": { "type": "string" },
+        "ageAtRetirement": { "type": "integer" },
+        "finalOvr": { "type": "integer" },
+        "retiredYear": { "type": "integer" },
+        "legacyNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "position", "nation", "ageAtRetirement", "finalOvr", "retiredYear", "legacyNote", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/ClubProfile" },
+      "description": "Club profile document per user."
+    },
+    "/users/{userId}/squadPlayers/{playerId}": {
+      "schema": { "$ref": "#/entities/SquadPlayer" },
+      "description": "Ultimate Club squad players owned by the user."
+    },
+    "/users/{userId}/careerState/{careerId}": {
+      "schema": { "$ref": "#/entities/CareerState" },
+      "description": "Player Career and Manager Career state."
+    },
+    "/users/{userId}/managerPlayers/{playerId}": {
+      "schema": { "$ref": "#/entities/ManagerPlayer" },
+      "description": "Manager Career senior squad players."
+    },
+    "/users/{userId}/youthProspects/{youthId}": {
+      "schema": { "$ref": "#/entities/YouthProspect" },
+      "description": "Manager Career Youth Academy prospects."
+    },
+    "/users/{userId}/eventProgress/{eventId}": {
+      "schema": { "$ref": "#/entities/EventProgress" },
+      "description": "Live Events and Tournament stage completion."
+    },
+    "/users/{userId}/retiredPlayers/{retiredId}": {
+      "schema": { "$ref": "#/entities/RetiredPlayer" },
+      "description": "Retired Career players archive with retirement dates and stats."
+    }
+  }
+}

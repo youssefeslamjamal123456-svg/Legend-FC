@@ -1,0 +1,6 @@
+{
+  "name": "Legend FC",
+  "description": "لعبة كرة قدم متكاملة باسم Legend FC تضم البطولات والأحداث الحية والباكات والأساطير المعتزلين ونظام الكارير مود للمدرب واللاعب ومدير الأعمال ومباريات 3D.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

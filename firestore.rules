@@ -1,0 +1,308 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPosition(pos) {
+      return pos in ['GK', 'LB', 'CB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST'];
+    }
+
+    function isValidCareerPosition(pos) {
+      return pos in ['ST', 'CAM', 'CM', 'LW', 'RW', 'CB', 'GK'];
+    }
+
+    function isValidFormation(f) {
+      return f in ['4-3-3', '4-4-2', '4-2-3-1'];
+    }
+
+    function isValidRarity(r) {
+      return r in ['ICON', 'TOTW', 'HERO', 'GOLD', 'SILVER', 'BRONZE'];
+    }
+
+    // --- Validation Helpers ---
+    function isValidClubProfile(data, userId) {
+      return data.userId == userId &&
+             data.clubName is string && data.clubName.size() >= 1 && data.clubName.size() <= 40 &&
+             data.managerName is string && data.managerName.size() >= 1 && data.managerName.size() <= 40 &&
+             data.coins is int && data.coins >= 0 && data.coins <= 1000000000 &&
+             data.gems is int && data.gems >= 0 && data.gems <= 10000000 &&
+             isValidFormation(data.formation) &&
+             data.clubMatchesPlayed is int && data.clubMatchesPlayed >= 0 &&
+             data.clubWins is int && data.clubWins >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSquadPlayer(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             isValidPosition(data.position) &&
+             data.nation is string && data.nation.size() >= 1 && data.nation.size() <= 40 &&
+             data.club is string && data.club.size() >= 1 && data.club.size() <= 40 &&
+             data.ovr is int && data.ovr >= 40 && data.ovr <= 99 &&
+             data.pot is int && data.pot >= 40 && data.pot <= 99 &&
+             data.pac is int && data.pac >= 1 && data.pac <= 99 &&
+             data.sho is int && data.sho >= 1 && data.sho <= 99 &&
+             data.pas is int && data.pas >= 1 && data.pas <= 99 &&
+             data.dri is int && data.dri >= 1 && data.dri <= 99 &&
+             data.def is int && data.def >= 1 && data.def <= 99 &&
+             data.phy is int && data.phy >= 1 && data.phy <= 99 &&
+             isValidRarity(data.rarity) &&
+             data.marketValueEur is int && data.marketValueEur >= 0 &&
+             data.starter is bool &&
+             data.slotIndex is int && data.slotIndex >= -1 && data.slotIndex <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCareerState(data, userId) {
+      return data.userId == userId &&
+             data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 40 &&
+             isValidCareerPosition(data.playerPosition) &&
+             data.playerNumber is int && data.playerNumber >= 1 && data.playerNumber <= 99 &&
+             data.playerClub is string && data.playerClub.size() >= 1 && data.playerClub.size() <= 40 &&
+             data.playerOvr is int && data.playerOvr >= 50 && data.playerOvr <= 99 &&
+             data.playerMarketValueEur is int && data.playerMarketValueEur >= 0 &&
+             data.maverickPoints is int && data.maverickPoints >= 0 &&
+             data.virtuosoPoints is int && data.virtuosoPoints >= 0 &&
+             data.heartbeatPoints is int && data.heartbeatPoints >= 0 &&
+             data.playerMatches is int && data.playerMatches >= 0 &&
+             data.playerGoals is int && data.playerGoals >= 0 &&
+             data.playerAssists is int && data.playerAssists >= 0 &&
+             data.managedClub is string && data.managedClub.size() >= 1 && data.managedClub.size() <= 40 &&
+             data.transferBudgetEur is int && data.transferBudgetEur >= 0 &&
+             data.wageBudgetEur is int && data.wageBudgetEur >= 0 &&
+             data.currentMonth is int && data.currentMonth >= 1 && data.currentMonth <= 12 &&
+             data.seasonYear is int && data.seasonYear >= 2024 && data.seasonYear <= 2060 &&
+             data.leagueWins is int && data.leagueWins >= 0 &&
+             data.leagueDraws is int && data.leagueDraws >= 0 &&
+             data.leagueLosses is int && data.leagueLosses >= 0 &&
+             data.goalsFor is int && data.goalsFor >= 0 &&
+             data.goalsAgainst is int && data.goalsAgainst >= 0 &&
+             data.leaguePoints is int && data.leaguePoints >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidManagerPlayer(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.age is int && data.age >= 15 && data.age <= 45 &&
+             isValidPosition(data.position) &&
+             data.nation is string && data.nation.size() >= 1 && data.nation.size() <= 40 &&
+             data.ovr is int && data.ovr >= 40 && data.ovr <= 99 &&
+             data.pot is int && data.pot >= 40 && data.pot <= 99 &&
+             data.marketValueEur is int && data.marketValueEur >= 0 &&
+             data.wageEur is int && data.wageEur >= 0 &&
+             data.youthGraduate is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidYouthProspect(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.age is int && data.age >= 15 && data.age <= 19 &&
+             isValidPosition(data.position) &&
+             data.nation is string && data.nation.size() >= 1 && data.nation.size() <= 40 &&
+             data.scoutRegion is string && data.scoutRegion.size() >= 1 && data.scoutRegion.size() <= 40 &&
+             data.ovr is int && data.ovr >= 45 && data.ovr <= 85 &&
+             data.potMin is int && data.potMin >= 60 && data.potMin <= 99 &&
+             data.potMax is int && data.potMax >= data.potMin && data.potMax <= 99 &&
+             data.marketValueEur is int && data.marketValueEur >= 0 &&
+             data.promoted is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEventProgress(data, userId) {
+      return data.userId == userId &&
+             data.eventKey is string && data.eventKey.size() >= 1 && data.eventKey.size() <= 50 &&
+             data.stage is int && data.stage >= 0 && data.stage <= 20 &&
+             data.completed is bool &&
+             data.rewardClaimed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRetiredPlayer(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             isValidPosition(data.position) &&
+             data.nation is string && data.nation.size() >= 1 && data.nation.size() <= 40 &&
+             data.ageAtRetirement is int && data.ageAtRetirement >= 28 && data.ageAtRetirement <= 50 &&
+             data.finalOvr is int && data.finalOvr >= 40 && data.finalOvr <= 99 &&
+             data.retiredYear is int && data.retiredYear >= 2024 && data.retiredYear <= 2060 &&
+             data.legacyNote is string && data.legacyNote.size() >= 1 && data.legacyNote.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Match Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'clubName', 'managerName', 'coins', 'gems', 'formation', 'clubMatchesPlayed', 'clubWins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'clubName', 'managerName', 'coins', 'gems', 'formation', 'clubMatchesPlayed', 'clubWins', 'createdAt', 'updatedAt']) &&
+                       isValidClubProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidClubProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['clubName', 'managerName', 'coins', 'gems', 'formation', 'clubMatchesPlayed', 'clubWins', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /squadPlayers/{playerId} {
+        allow get: if isOwner(userId) && isValidId(playerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'position', 'nation', 'club', 'ovr', 'pot', 'pac', 'sho', 'pas', 'dri', 'def', 'phy', 'rarity', 'marketValueEur', 'starter', 'slotIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'position', 'nation', 'club', 'ovr', 'pot', 'pac', 'sho', 'pas', 'dri', 'def', 'phy', 'rarity', 'marketValueEur', 'starter', 'slotIndex', 'createdAt', 'updatedAt']) &&
+                         isValidSquadPlayer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playerId) &&
+                         isValidSquadPlayer(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['ovr', 'pac', 'sho', 'pas', 'dri', 'def', 'phy', 'marketValueEur', 'starter', 'slotIndex', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(playerId);
+      }
+
+      match /careerState/{careerId} {
+        allow get: if isOwner(userId) && isValidId(careerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(careerId) &&
+                         incoming().keys().hasAll(['userId', 'playerName', 'playerPosition', 'playerNumber', 'playerClub', 'playerOvr', 'playerMarketValueEur', 'maverickPoints', 'virtuosoPoints', 'heartbeatPoints', 'playerMatches', 'playerGoals', 'playerAssists', 'managedClub', 'transferBudgetEur', 'wageBudgetEur', 'currentMonth', 'seasonYear', 'leagueWins', 'leagueDraws', 'leagueLosses', 'goalsFor', 'goalsAgainst', 'leaguePoints', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'playerName', 'playerPosition', 'playerNumber', 'playerClub', 'playerOvr', 'playerMarketValueEur', 'maverickPoints', 'virtuosoPoints', 'heartbeatPoints', 'playerMatches', 'playerGoals', 'playerAssists', 'managedClub', 'transferBudgetEur', 'wageBudgetEur', 'currentMonth', 'seasonYear', 'leagueWins', 'leagueDraws', 'leagueLosses', 'goalsFor', 'goalsAgainst', 'leaguePoints', 'createdAt', 'updatedAt']) &&
+                         isValidCareerState(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(careerId) &&
+                         isValidCareerState(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'playerName', 'playerPosition', 'playerNumber', 'playerClub', 'playerOvr', 'playerMarketValueEur',
+                           'maverickPoints', 'virtuosoPoints', 'heartbeatPoints', 'playerMatches', 'playerGoals', 'playerAssists',
+                           'managedClub', 'transferBudgetEur', 'wageBudgetEur', 'currentMonth', 'seasonYear',
+                           'leagueWins', 'leagueDraws', 'leagueLosses', 'goalsFor', 'goalsAgainst', 'leaguePoints', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(careerId);
+      }
+
+      match /managerPlayers/{playerId} {
+        allow get: if isOwner(userId) && isValidId(playerId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playerId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'age', 'position', 'nation', 'ovr', 'pot', 'marketValueEur', 'wageEur', 'youthGraduate', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'age', 'position', 'nation', 'ovr', 'pot', 'marketValueEur', 'wageEur', 'youthGraduate', 'createdAt', 'updatedAt']) &&
+                         isValidManagerPlayer(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playerId) &&
+                         isValidManagerPlayer(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['age', 'ovr', 'marketValueEur', 'wageEur', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(playerId);
+      }
+
+      match /youthProspects/{youthId} {
+        allow get: if isOwner(userId) && isValidId(youthId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(youthId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'age', 'position', 'nation', 'scoutRegion', 'ovr', 'potMin', 'potMax', 'marketValueEur', 'promoted', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'age', 'position', 'nation', 'scoutRegion', 'ovr', 'potMin', 'potMax', 'marketValueEur', 'promoted', 'createdAt', 'updatedAt']) &&
+                         isValidYouthProspect(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(youthId) &&
+                         isValidYouthProspect(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['age', 'ovr', 'potMin', 'potMax', 'marketValueEur', 'promoted', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(youthId);
+      }
+
+      match /eventProgress/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         incoming().keys().hasAll(['userId', 'eventKey', 'stage', 'completed', 'rewardClaimed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'eventKey', 'stage', 'completed', 'rewardClaimed', 'createdAt', 'updatedAt']) &&
+                         isValidEventProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         isValidEventProgress(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'completed', 'rewardClaimed', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(eventId);
+      }
+
+      match /retiredPlayers/{retiredId} {
+        allow get: if isOwner(userId) && isValidId(retiredId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(retiredId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'position', 'nation', 'ageAtRetirement', 'finalOvr', 'retiredYear', 'legacyNote', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'position', 'nation', 'ageAtRetirement', 'finalOvr', 'retiredYear', 'legacyNote', 'createdAt', 'updatedAt']) &&
+                         isValidRetiredPlayer(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) && isValidId(retiredId);
+      }
+    }
+  }
+}
