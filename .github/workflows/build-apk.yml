@@ -31,31 +31,37 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
           SDKMGR="$(command -v sdkmanager || find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -z "$SDKMGR" ]; then
-            mkdir -p "$SDK_DIR/cmdline-tools"
+            mkdir -p /tmp/ct
             curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_DIR/cmdline-tools"
-            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
-            SDKMGR="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/ct
+            SDKMGR="/tmp/ct/cmdline-tools/bin/sdkmanager"
           fi
           mkdir -p "$SDK_DIR/licenses"
-          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" >> "$SDK_DIR/licenses/android-sdk-license"
+          printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n" >> "$SDK_DIR/licenses/android-sdk-license"
           yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
-          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
-          yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          if ! yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36.1"; then
+            mkdir -p /tmp/ct
+            curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
+            unzip -qo /tmp/cmdline-tools.zip -d /tmp/ct
+            SDKMGR="/tmp/ct/cmdline-tools/bin/sdkmanager"
+            yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+            yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36.1"
+          fi
           ls -la "$SDK_DIR/platforms/android-36.1/android.jar"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: true
 
-      - name: Prepare environment & debug signing keystore
+      - name: Prepare debug signing keystore
         run: |
-          if [ ! -f .env ] && [ -f .env.example ]; then
-            cp .env.example .env
-          fi
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore || rm -f debug.keystore
           fi
-          if [ ! -s debug.keystore ]; then
+          if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            rm -f debug.keystore
             keytool -genkeypair -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
@@ -72,14 +78,22 @@ jobs:
           else
             GRADLE_CMD="gradle"
           fi
-          if ! $GRADLE_CMD assembleDebug --no-daemon --no-configuration-cache \
+          if ! $GRADLE_CMD assembleDebug --no-daemon --no-configuration-cache --no-parallel \
             -Dorg.gradle.workers.max=2 \
-            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            -Dkotlin.compiler.execution.strategy=daemon \
+            "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8" \
             2>&1 | tee gradle-build.log; then
             echo "=== FAILURE SUMMARY ==="
-            grep -A 30 "FAILURE:" gradle-build.log || tail -n 50 gradle-build.log
+            grep -A 40 "FAILURE:" gradle-build.log || tail -n 60 gradle-build.log
             exit 1
           fi
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: gradle-build.log
 
       - name: Prepare LegendFC.apk
         run: cp app/build/outputs/apk/debug/app-debug.apk LegendFC.apk
