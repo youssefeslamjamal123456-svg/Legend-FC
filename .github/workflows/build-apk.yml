@@ -39,14 +39,13 @@ jobs:
           fi
           mkdir -p "$SDK_DIR/licenses"
           printf "\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n" >> "$SDK_DIR/licenses/android-sdk-license"
-          "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          "$SDKMGR" --sdk_root="$SDK_DIR" "platforms;android-36.1" || "$SDKMGR" --sdk_root="$SDK_DIR" --channel=1 "platforms;android-36.1" || true
           yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMGR" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+          yes | "$SDKMGR" --sdk_root="$SDK_DIR" --licenses > /dev/null 2>&1 || true
+          ls -la "$SDK_DIR/platforms/android-36.1/android.jar"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.3.1"
 
       - name: Prepare environment & debug signing keystore
         run: |
@@ -65,12 +64,21 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          set -o pipefail
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew
             chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            GRADLE_CMD="./gradlew"
           else
-            gradle assembleDebug --no-daemon --no-configuration-cache --stacktrace
+            GRADLE_CMD="gradle"
+          fi
+          if ! $GRADLE_CMD assembleDebug --no-daemon --no-configuration-cache \
+            -Dorg.gradle.workers.max=2 \
+            "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            2>&1 | tee gradle-build.log; then
+            echo "=== FAILURE SUMMARY ==="
+            grep -A 30 "FAILURE:" gradle-build.log || tail -n 50 gradle-build.log
+            exit 1
           fi
 
       - name: Prepare LegendFC.apk
