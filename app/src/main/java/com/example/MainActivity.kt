@@ -93,6 +93,7 @@ import com.example.ui.theme.StadiumSurface
 import com.example.ui.theme.StrikeFcTheme
 import com.example.ui.theme.TextSecondary
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -137,6 +138,27 @@ fun AppContent() {
         withContext(Dispatchers.IO) {
             Fc27Database.init(appContext)
         }
+    }
+    val firebaseReady = remember(appContext) {
+        FirebaseApp.getApps(appContext).isNotEmpty() || runCatching {
+            FirebaseApp.initializeApp(appContext) != null
+        }.getOrDefault(false)
+    }
+    if (!firebaseReady) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(StadiumMidnight)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "يلزم تضمين ملف google-services.json عند بناء APK لتفعيل تسجيل الدخول وحفظ السحابة.",
+                color = ErrorCrimson,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        return
     }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
