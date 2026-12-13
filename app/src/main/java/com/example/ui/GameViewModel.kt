@@ -8,7 +8,7 @@ import com.example.data.CareerState
 import com.example.data.ClubProfile
 import com.example.data.EventProgress
 import com.example.data.FootballCatalog
-import com.example.data.GameRepository
+import com.example.data.GameDataSource
 import com.example.data.LiveEventDef
 import com.example.data.ManagerPlayer
 import com.example.data.PackDefinition
@@ -98,7 +98,7 @@ data class NegotiationState(
 )
 
 class GameViewModel(
-    private val repository: GameRepository,
+    private val repository: GameDataSource,
     private val currentUserId: String,
     displayName: String?
 ) : ViewModel() {

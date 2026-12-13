@@ -21,7 +21,7 @@ import kotlinx.coroutines.tasks.await
 class GameRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
-) {
+) : GameDataSource {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
@@ -45,7 +45,7 @@ class GameRepository(
         throw error
     }
 
-    fun observeClubProfile(userId: String): Flow<ClubProfile?> = flow {
+    override fun observeClubProfile(userId: String): Flow<ClubProfile?> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid"
@@ -57,7 +57,7 @@ class GameRepository(
         )
     }
 
-    fun observeSquadPlayers(userId: String): Flow<List<SquadPlayer>> = flow {
+    override fun observeSquadPlayers(userId: String): Flow<List<SquadPlayer>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/squadPlayers"
@@ -69,7 +69,7 @@ class GameRepository(
         )
     }
 
-    fun observeCareerState(userId: String): Flow<CareerState?> = flow {
+    override fun observeCareerState(userId: String): Flow<CareerState?> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/careerState/main"
@@ -81,7 +81,7 @@ class GameRepository(
         )
     }
 
-    fun observeManagerPlayers(userId: String): Flow<List<ManagerPlayer>> = flow {
+    override fun observeManagerPlayers(userId: String): Flow<List<ManagerPlayer>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/managerPlayers"
@@ -93,7 +93,7 @@ class GameRepository(
         )
     }
 
-    fun observeYouthProspects(userId: String): Flow<List<YouthProspect>> = flow {
+    override fun observeYouthProspects(userId: String): Flow<List<YouthProspect>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/youthProspects"
@@ -105,7 +105,7 @@ class GameRepository(
         )
     }
 
-    fun observeEventProgress(userId: String): Flow<List<EventProgress>> = flow {
+    override fun observeEventProgress(userId: String): Flow<List<EventProgress>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/eventProgress"
@@ -117,7 +117,7 @@ class GameRepository(
         )
     }
 
-    fun observeRetiredPlayers(userId: String): Flow<List<RetiredPlayer>> = flow {
+    override fun observeRetiredPlayers(userId: String): Flow<List<RetiredPlayer>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "Signed-in user mismatch" }
         val path = "users/$uid/retiredPlayers"
@@ -129,7 +129,7 @@ class GameRepository(
         )
     }
 
-    suspend fun ensureUserInitialized(displayName: String?): Result<Unit> {
+    override suspend fun ensureUserInitialized(displayName: String?): Result<Unit> {
         val uid = try {
             requireUserId()
         } catch (e: Exception) {
@@ -288,13 +288,13 @@ class GameRepository(
         }
     }
 
-    suspend fun updateClubCurrenciesAndFormation(
-        coins: Long? = null,
-        gems: Long? = null,
-        formation: String? = null,
-        clubName: String? = null,
-        matchesDelta: Int = 0,
-        winsDelta: Int = 0
+    override suspend fun updateClubCurrenciesAndFormation(
+        coins: Long?,
+        gems: Long?,
+        formation: String?,
+        clubName: String?,
+        matchesDelta: Int,
+        winsDelta: Int
     ): Result<Unit> {
         var path = "users/unknown"
         return try {
@@ -318,7 +318,7 @@ class GameRepository(
         }
     }
 
-    suspend fun addSquadPlayers(players: List<PlayerTemplate>): Result<Unit> {
+    override suspend fun addSquadPlayers(players: List<PlayerTemplate>): Result<Unit> {
         var path = "users/unknown/squadPlayers"
         return try {
             val uid = requireUserId()
@@ -361,7 +361,7 @@ class GameRepository(
         }
     }
 
-    suspend fun swapStarterPlayers(
+    override suspend fun swapStarterPlayers(
         incomingPlayerId: String,
         targetSlotIndex: Int,
         outgoingPlayerId: String?
@@ -402,7 +402,7 @@ class GameRepository(
         }
     }
 
-    suspend fun quickSellSquadPlayer(playerId: String, coinsGain: Long): Result<Unit> {
+    override suspend fun quickSellSquadPlayer(playerId: String, coinsGain: Long): Result<Unit> {
         var path = "users/unknown/squadPlayers/$playerId"
         return try {
             val uid = requireUserId()
@@ -429,7 +429,7 @@ class GameRepository(
         }
     }
 
-    suspend fun updateCareerFields(fields: Map<String, Any>): Result<Unit> {
+    override suspend fun updateCareerFields(fields: Map<String, Any>): Result<Unit> {
         var path = "users/unknown/careerState/main"
         return try {
             val uid = requireUserId()
@@ -448,10 +448,10 @@ class GameRepository(
         }
     }
 
-    suspend fun signManagerTransfer(
+    override suspend fun signManagerTransfer(
         player: PlayerTemplate,
         totalFeeEur: Long,
-        negotiatedWageEur: Long = player.wageEur
+        negotiatedWageEur: Long
     ): Result<Unit> {
         var path = "users/unknown/managerPlayers"
         return try {
@@ -495,7 +495,7 @@ class GameRepository(
         }
     }
 
-    suspend fun sellManagerPlayer(playerId: String, saleFeeEur: Long): Result<Unit> {
+    override suspend fun sellManagerPlayer(playerId: String, saleFeeEur: Long): Result<Unit> {
         var path = "users/unknown/managerPlayers/$playerId"
         return try {
             val uid = requireUserId()
@@ -523,7 +523,7 @@ class GameRepository(
         }
     }
 
-    suspend fun addYouthProspect(prospect: YouthProspect): Result<Unit> {
+    override suspend fun addYouthProspect(prospect: YouthProspect): Result<Unit> {
         var path = "users/unknown/youthProspects"
         return try {
             val uid = requireUserId()
@@ -555,7 +555,7 @@ class GameRepository(
         }
     }
 
-    suspend fun trainYouthProspect(prospect: YouthProspect): Result<Unit> {
+    override suspend fun trainYouthProspect(prospect: YouthProspect): Result<Unit> {
         var path = "users/unknown/youthProspects/${prospect.id}"
         return try {
             val uid = requireUserId()
@@ -582,7 +582,7 @@ class GameRepository(
         }
     }
 
-    suspend fun promoteYouthProspect(prospect: YouthProspect): Result<Unit> {
+    override suspend fun promoteYouthProspect(prospect: YouthProspect): Result<Unit> {
         var path = "users/unknown/youthProspects/${prospect.id}"
         return try {
             val uid = requireUserId()
@@ -626,7 +626,7 @@ class GameRepository(
         }
     }
 
-    suspend fun advanceEventStage(
+    override suspend fun advanceEventStage(
         eventDef: LiveEventDef,
         currentProgress: EventProgress?
     ): Result<Unit> {
@@ -686,7 +686,7 @@ class GameRepository(
         }
     }
 
-    suspend fun trainSquadPlayerStats(
+    override suspend fun trainSquadPlayerStats(
         player: SquadPlayer,
         focus: SquadTrainingFocus,
         club: ClubProfile
@@ -759,7 +759,7 @@ class GameRepository(
         }
     }
 
-    suspend fun trainManagerPlayer(player: ManagerPlayer, trainingCostEur: Long): Result<Unit> {
+    override suspend fun trainManagerPlayer(player: ManagerPlayer, trainingCostEur: Long): Result<Unit> {
         var path = "users/unknown/managerPlayers/${player.id}"
         return try {
             val uid = requireUserId()
@@ -799,7 +799,7 @@ class GameRepository(
         }
     }
 
-    suspend fun retireManagerPlayer(
+    override suspend fun retireManagerPlayer(
         player: ManagerPlayer,
         retiredYear: Int,
         legacyNote: String
@@ -844,7 +844,7 @@ class GameRepository(
         }
     }
 
-    suspend fun ageManagerSquadAndRetire(
+    override suspend fun ageManagerSquadAndRetire(
         managerSquad: List<ManagerPlayer>,
         newSeasonYear: Int
     ): Result<List<String>> {
@@ -916,7 +916,7 @@ class GameRepository(
         }
     }
 
-    suspend fun recordRivalsMatchResult(
+    override suspend fun recordRivalsMatchResult(
         won: Boolean,
         draw: Boolean,
         divProgress: EventProgress?,
@@ -1005,7 +1005,7 @@ class GameRepository(
         }
     }
 
-    suspend fun claimRivalsWeeklyReward(
+    override suspend fun claimRivalsWeeklyReward(
         divDef: RivalsDivisionDef,
         club: ClubProfile,
         ptsProgress: EventProgress?
@@ -1062,7 +1062,7 @@ class GameRepository(
         }
     }
 
-    suspend fun recordChampionsMatchResult(
+    override suspend fun recordChampionsMatchResult(
         won: Boolean,
         winsProg: EventProgress?,
         playedProg: EventProgress?
@@ -1139,7 +1139,7 @@ class GameRepository(
         }
     }
 
-    suspend fun claimChampionsReward(
+    override suspend fun claimChampionsReward(
         rankDef: FutChampionsRankDef,
         club: ClubProfile,
         winsProg: EventProgress?,

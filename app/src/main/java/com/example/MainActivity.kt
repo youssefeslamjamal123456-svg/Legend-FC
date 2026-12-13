@@ -74,6 +74,7 @@ import com.example.auth.signOut
 import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.GameRepository
+import com.example.data.LocalGameRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.example.ui.GameViewModel
@@ -145,19 +146,11 @@ fun AppContent() {
         }.getOrDefault(false)
     }
     if (!firebaseReady) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(StadiumMidnight)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "يلزم تضمين ملف google-services.json عند بناء APK لتفعيل تسجيل الدخول وحفظ السحابة.",
-                color = ErrorCrimson,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        MainGameShell(
+            currentUserId = "local_manager",
+            displayName = "المدرب",
+            useLocalMode = true
+        )
         return
     }
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
@@ -177,7 +170,8 @@ fun AppContent() {
         key(user.uid) {
             MainGameShell(
                 currentUserId = user.uid,
-                displayName = user.displayName
+                displayName = user.displayName,
+                useLocalMode = false
             )
         }
     }
@@ -186,21 +180,27 @@ fun AppContent() {
 @Composable
 fun MainGameShell(
     currentUserId: String,
-    displayName: String?
+    displayName: String?,
+    useLocalMode: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
 
     val viewModel: GameViewModel = viewModel(
-        key = currentUserId,
+        key = "${currentUserId}_$useLocalMode",
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val dataSource = if (useLocalMode) {
+                    LocalGameRepository(app)
+                } else {
+                    val databaseId = app.getString(R.string.firestore_database_id)
+                    val db = FirebaseFirestore.getInstance(databaseId)
+                    GameRepository(db)
+                }
                 GameViewModel(
-                    repository = GameRepository(db),
+                    repository = dataSource,
                     currentUserId = currentUserId,
                     displayName = displayName
                 )
@@ -290,8 +290,11 @@ fun MainGameShell(
                         TopClubBar(
                             club = data.club,
                             clubOvr = data.clubOvr,
+                            showSignOut = !useLocalMode,
                             onSignOutClick = {
-                                signOut(credentialManager = credentialManager, scope = scope)
+                                if (!useLocalMode) {
+                                    signOut(credentialManager = credentialManager, scope = scope)
+                                }
                             }
                         )
                     },

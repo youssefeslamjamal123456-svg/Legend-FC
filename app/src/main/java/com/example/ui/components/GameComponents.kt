@@ -286,6 +286,7 @@ fun PlayerPortraitAvatar(
 fun TopClubBar(
     club: ClubProfile,
     clubOvr: Int,
+    showSignOut: Boolean = true,
     onSignOutClick: () -> Unit
 ) {
     Surface(
@@ -341,18 +342,20 @@ fun TopClubBar(
                         value = formatCoins(club.gems),
                         tint = ElectricCyan
                     )
-                    IconButton(
-                        onClick = onSignOutClick,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "تسجيل الخروج",
-                            tint = TextSecondary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                    if (showSignOut) {
+                        IconButton(
+                            onClick = onSignOutClick,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("sign_out_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = "تسجيل الخروج",
+                                tint = TextSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
