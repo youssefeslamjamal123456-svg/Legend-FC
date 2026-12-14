@@ -476,8 +476,17 @@ fun MainGameShell(
                                 viewModel.claimChampionsReward(rankDef, data.club, winsProg, playedProg)
                             },
                             onPlayEventMatch = { event, stage, homeOverride ->
+                                val fcClubs = com.example.data.Fc27Database.clubs.value
                                 val rivalName = if (event.key == "fifa_world_cup") {
                                     FootballCatalog.nationalTeams.filter { it.name != homeOverride }.random().name
+                                } else if (fcClubs.isNotEmpty()) {
+                                    val pool = when (event.key) {
+                                        "el_clasico_clash" -> fcClubs.filter { it.league.contains("LALIGA", ignoreCase = true) }.take(6)
+                                        "totw_weekly" -> fcClubs.filter { it.league == "Premier League" }.take(8)
+                                        "arab_super_cup" -> fcClubs.filter { it.league.contains("ROSHN", ignoreCase = true) }.take(8)
+                                        else -> fcClubs.take(24)
+                                    }.ifEmpty { fcClubs.take(20) }
+                                    pool[(stage * 2) % pool.size].name
                                 } else {
                                     FootballCatalog.licensedClubs[(stage * 2) % FootballCatalog.licensedClubs.size]
                                 }
@@ -508,7 +517,15 @@ fun MainGameShell(
                             dilemma = dilemma,
                             negotiation = negotiation,
                             onPlayProMatch = {
-                                val rival = FootballCatalog.leagueStandingsTemplate.random()
+                                val fcClubs = com.example.data.Fc27Database.clubs.value
+                                val rival = if (fcClubs.isNotEmpty()) {
+                                    val c = fcClubs.filter { !it.name.equals(data.career.playerClub, ignoreCase = true) }
+                                        .take(30)
+                                        .random()
+                                    com.example.data.LeagueClub(c.name, c.ovr, 0, 0)
+                                } else {
+                                    FootballCatalog.leagueStandingsTemplate.random()
+                                }
                                 viewModel.startMatch(
                                     titleAr = "مباراة ${data.career.playerName} (${data.career.playerClub})",
                                     homeClub = data.career.playerClub,

@@ -98,6 +98,110 @@ data class CareerDilemma(
 
 object FootballCatalog {
 
+    data class LeagueDisplayInfo(
+        val titleAr: String,
+        val badgeCode: String
+    )
+
+    private val leagueDisplayMap: Map<String, LeagueDisplayInfo> = mapOf(
+        "Premier League" to LeagueDisplayInfo("الدوري الإنجليزي الممتاز", "EPL"),
+        "LALIGA EA SPORTS" to LeagueDisplayInfo("الدوري الإسباني", "LALIGA"),
+        "Bundesliga" to LeagueDisplayInfo("الدوري الألماني", "BUN"),
+        "Serie A Enilive" to LeagueDisplayInfo("الدوري الإيطالي", "SERIE A"),
+        "Ligue 1 McDonald's" to LeagueDisplayInfo("الدوري الفرنسي", "LIGUE 1"),
+        "ROSHN Saudi League" to LeagueDisplayInfo("دوري روشن السعودي", "ROSHN"),
+        "MLS" to LeagueDisplayInfo("الدوري الأمريكي", "MLS"),
+        "Eredivisie" to LeagueDisplayInfo("الدوري الهولندي", "ERE"),
+        "Liga Portugal" to LeagueDisplayInfo("الدوري البرتغالي", "PORT"),
+        "Trendyol Süper Lig" to LeagueDisplayInfo("الدوري التركي الممتاز", "TUR"),
+        "EFL Championship" to LeagueDisplayInfo("دوري البطولة الإنجليزية", "CHMP"),
+        "EFL League One" to LeagueDisplayInfo("الدرجة الأولى الإنجليزية", "LG1"),
+        "EFL League Two" to LeagueDisplayInfo("الدرجة الثانية الإنجليزية", "LG2"),
+        "LALIGA HYPERMOTION" to LeagueDisplayInfo("الدرجة الثانية الإسبانية", "LALIGA 2"),
+        "Bundesliga 2" to LeagueDisplayInfo("البوندسليجا 2", "BUN 2"),
+        "3. Liga" to LeagueDisplayInfo("الدوري الألماني الدرجة 3", "3.LIGA"),
+        "Serie BKT" to LeagueDisplayInfo("الدوري الإيطالي الدرجة 2", "SERIE B"),
+        "Ligue 2 BKT" to LeagueDisplayInfo("الدوري الفرنسي الدرجة 2", "LIGUE 2"),
+        "CONMEBOL Libertadores" to LeagueDisplayInfo("كوبا ليبرتادوريس", "LIB"),
+        "CONMEBOL Sudamericana" to LeagueDisplayInfo("كوبا سودأمريكانا", "SUD"),
+        "LPF" to LeagueDisplayInfo("الدوري الأرجنتيني الممتاز", "ARG"),
+        "Liga BBVA MX" to LeagueDisplayInfo("الدوري المكسيكي", "MX"),
+        "1A Pro League" to LeagueDisplayInfo("الدوري البلجيكي الممتاز", "BEL"),
+        "Scottish Premiership" to LeagueDisplayInfo("الدوري الإسكتلندي", "SCO"),
+        "Ö. Bundesliga" to LeagueDisplayInfo("الدوري النمساوي", "AUT"),
+        "Brack Super League" to LeagueDisplayInfo("الدوري السويسري", "SUI"),
+        "SUPERLIGA" to LeagueDisplayInfo("الدوري الدنماركي", "DEN"),
+        "Ekstraklasa" to LeagueDisplayInfo("الدوري البولندي", "POL"),
+        "K League 1" to LeagueDisplayInfo("الدوري الكوري الجنوبي", "K1"),
+        "CSL" to LeagueDisplayInfo("الدوري الصيني", "CSL"),
+        "Allsvenskan" to LeagueDisplayInfo("الدوري السويدي", "SWE"),
+        "Eliteserien" to LeagueDisplayInfo("الدوري النرويجي", "NOR"),
+        "Hellas Liga" to LeagueDisplayInfo("الدوري اليوناني", "GRE"),
+        "United Emirates League" to LeagueDisplayInfo("دوري أدنوك الإماراتي", "UAE"),
+        "Barclays WSL" to LeagueDisplayInfo("الدوري الإنجليزي للسيدات", "WSL"),
+        "Liga F Moeve" to LeagueDisplayInfo("الدوري الإسباني للسيدات", "LIGA F"),
+        "GPFBL" to LeagueDisplayInfo("الدوري الألماني للسيدات", "GPFBL"),
+        "Arkema PL" to LeagueDisplayInfo("الدوري الفرنسي للسيدات", "ARK"),
+        "NWSL" to LeagueDisplayInfo("الدوري الأمريكي للسيدات", "NWSL"),
+        "Calcio A Femminile" to LeagueDisplayInfo("الدوري الإيطالي للسيدات", "ITAW"),
+        "Isuzu UTE A League" to LeagueDisplayInfo("الدوري الأسترالي", "AUS"),
+        "ISL" to LeagueDisplayInfo("الدوري الهندي", "ISL"),
+        "SSE Airtricity Men's Premier Division" to LeagueDisplayInfo("الدوري الأيرلندي", "IRL"),
+        "Česká Liga" to LeagueDisplayInfo("الدوري التشيكي", "CZE"),
+        "Ukrayina Liha" to LeagueDisplayInfo("الدوري الأوكراني", "UKR"),
+        "Liga Hrvatska" to LeagueDisplayInfo("الدوري الكرواتي", "CRO"),
+        "Liga Cyprus" to LeagueDisplayInfo("الدوري القبرصي", "CYP"),
+        "Liga Colombia" to LeagueDisplayInfo("الدوري الكولومبي", "COL"),
+        "Liga do Brasil" to LeagueDisplayInfo("الدوري البرازيلي", "BRA")
+    )
+
+    fun leagueDisplayInfo(leagueEn: String): LeagueDisplayInfo {
+        leagueDisplayMap[leagueEn]?.let { return it }
+        val badge = leagueEn
+            .split(" ", ".", "-")
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.take(2) }
+            .uppercase()
+            .ifEmpty { "FC27" }
+        return LeagueDisplayInfo(titleAr = leagueEn, badgeCode = badge)
+    }
+
+    private val arabicClubToEnglish: Map<String, String> = mapOf(
+        "ريال مدريد" to "Real Madrid",
+        "برشلونة" to "FC Barcelona",
+        "أتلتيكو مدريد" to "Atlético de Madrid",
+        "مانشستر سيتي" to "Manchester City",
+        "ليفربول" to "Liverpool",
+        "أرسنال" to "Arsenal",
+        "تشيلسي" to "Chelsea",
+        "مانشستر يونايتد" to "Man Utd",
+        "توتنهام" to "Tottenham Hotspur",
+        "نيوكاسل" to "Newcastle Utd",
+        "بايرن ميونخ" to "FC Bayern München",
+        "باير ليفركوزن" to "Bayer 04 Leverkusen",
+        "بوروسيا دورتموند" to "Borussia Dortmund",
+        "باريس سان جيرمان" to "Paris SG",
+        "إنتر ميلان" to "Lombardia FC",
+        "ميلان" to "Milano FC",
+        "يوفنتوس" to "Juventus",
+        "نابولي" to "SSC Napoli",
+        "الهلال" to "Al Hilal",
+        "النصر" to "Al Nassr",
+        "الاتحاد" to "Al Ittihad",
+        "الأهلي السعودي" to "Al Ahli",
+        "أياكس" to "Ajax",
+        "نانت" to "FC Nantes",
+        "نيس" to "OGC Nice",
+        "ليستر سيتي" to "Leicester City"
+    )
+
+    fun clubEnglishAlias(clubName: String): String? {
+        val clean = clubName.trim()
+        return arabicClubToEnglish[clean]
+            ?: arabicClubToEnglish.entries.firstOrNull { (ar, _) -> clean.contains(ar) }?.value
+    }
+
     val licensedClubs: List<String> = listOf(
         "ريال مدريد",
         "برشلونة",
@@ -121,9 +225,9 @@ object FootballCatalog {
     )
 
     val clubCrestStyles: Map<String, ClubCrestStyle> = mapOf(
-        "ريال مدريد" to ClubCrestStyle(0xFFFFFFFF, 0xFF0F2B5B, 0xFFF5B700, "RMCF", CrestPattern.CROWN, "LaLiga"),
-        "برشلونة" to ClubCrestStyle(0xFFA50044, 0xFF004D98, 0xFFEDBB00, "FCB", CrestPattern.STRIPES_VERT, "LaLiga"),
-        "أتلتيكو مدريد" to ClubCrestStyle(0xFFCB3524, 0xFFFFFFFF, 0xFF1D2C59, "ATM", CrestPattern.STRIPES_VERT, "LaLiga"),
+        "ريال مدريد" to ClubCrestStyle(0xFFFFFFFF, 0xFF0F2B5B, 0xFFF5B700, "RMCF", CrestPattern.CROWN, "LALIGA EA SPORTS"),
+        "برشلونة" to ClubCrestStyle(0xFFA50044, 0xFF004D98, 0xFFEDBB00, "FCB", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "أتلتيكو مدريد" to ClubCrestStyle(0xFFCB3524, 0xFFFFFFFF, 0xFF1D2C59, "ATM", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
         "مانشستر سيتي" to ClubCrestStyle(0xFF6CABDD, 0xFF1C2C5B, 0xFFFFC659, "MCFC", CrestPattern.EAGLE, "Premier League"),
         "ليفربول" to ClubCrestStyle(0xFFC8102E, 0xFF00B2A9, 0xFFF6EB61, "LFC", CrestPattern.EAGLE, "Premier League"),
         "أرسنال" to ClubCrestStyle(0xFFEF0107, 0xFFFFFFFF, 0xFF9C824A, "AFC", CrestPattern.CHEVRON, "Premier League"),
@@ -134,45 +238,79 @@ object FootballCatalog {
         "بايرن ميونخ" to ClubCrestStyle(0xFFDC052D, 0xFF0066B2, 0xFFFFFFFF, "FCB", CrestPattern.STRIPES_DIAG, "Bundesliga"),
         "باير ليفركوزن" to ClubCrestStyle(0xFFE32221, 0xFF111111, 0xFFF2C94C, "B04", CrestPattern.STRIPES_DIAG, "Bundesliga"),
         "بوروسيا دورتموند" to ClubCrestStyle(0xFFFDE100, 0xFF111111, 0xFFFFFFFF, "BVB", CrestPattern.HALVES, "Bundesliga"),
-        "باريس سان جيرمان" to ClubCrestStyle(0xFF004170, 0xFFDA291C, 0xFFFFFFFF, "PSG", CrestPattern.CHEVRON, "Ligue 1"),
-        "إنتر ميلان" to ClubCrestStyle(0xFF010E80, 0xFF111111, 0xFFF5B700, "IM", CrestPattern.STRIPES_VERT, "Serie A"),
-        "ميلان" to ClubCrestStyle(0xFFFB090B, 0xFF111111, 0xFFF5B700, "ACM", CrestPattern.STRIPES_VERT, "Serie A"),
-        "يوفنتوس" to ClubCrestStyle(0xFF111111, 0xFFFFFFFF, 0xFFF5B700, "J", CrestPattern.STRIPES_VERT, "Serie A"),
-        "نابولي" to ClubCrestStyle(0xFF0082CA, 0xFF003C82, 0xFFFFFFFF, "N", CrestPattern.STAR, "Serie A"),
+        "باريس سان جيرمان" to ClubCrestStyle(0xFF004170, 0xFFDA291C, 0xFFFFFFFF, "PSG", CrestPattern.CHEVRON, "Ligue 1 McDonald's"),
+        "إنتر ميلان" to ClubCrestStyle(0xFF010E80, 0xFF111111, 0xFFF5B700, "IM", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "ميلان" to ClubCrestStyle(0xFFFB090B, 0xFF111111, 0xFFF5B700, "ACM", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "يوفنتوس" to ClubCrestStyle(0xFF111111, 0xFFFFFFFF, 0xFFF5B700, "J", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "نابولي" to ClubCrestStyle(0xFF0082CA, 0xFF003C82, 0xFFFFFFFF, "N", CrestPattern.STAR, "Serie A Enilive"),
         "الأهلي" to ClubCrestStyle(0xFFCE1126, 0xFF1A1A1A, 0xFFF5B700, "ASC", CrestPattern.EAGLE, "CAF • دوري أبطال أفريقيا"),
         "الأهلي المصري" to ClubCrestStyle(0xFFCE1126, 0xFF1A1A1A, 0xFFF5B700, "ASC", CrestPattern.EAGLE, "CAF • دوري أبطال أفريقيا"),
         "الزمالك" to ClubCrestStyle(0xFFFFFFFF, 0xFFD71920, 0xFF111111, "ZSC", CrestPattern.STRIPES_DIAG, "الدوري المصري"),
-        "الهلال" to ClubCrestStyle(0xFF0057B8, 0xFF002E6D, 0xFFFFFFFF, "HFC", CrestPattern.STAR, "دوري روشن السعودي"),
-        "النصر" to ClubCrestStyle(0xFFFDD000, 0xFF00338D, 0xFFFFFFFF, "NFC", CrestPattern.CROWN, "دوري روشن السعودي"),
+        "الهلال" to ClubCrestStyle(0xFF0057B8, 0xFF002E6D, 0xFFFFFFFF, "HFC", CrestPattern.STAR, "ROSHN Saudi League"),
+        "النصر" to ClubCrestStyle(0xFFFDD000, 0xFF00338D, 0xFFFFFFFF, "NFC", CrestPattern.CROWN, "ROSHN Saudi League"),
         "أياكس" to ClubCrestStyle(0xFFD2122E, 0xFFFFFFFF, 0xFF111111, "AJAX", CrestPattern.STRIPES_VERT, "Eredivisie"),
-        "نانت" to ClubCrestStyle(0xFFFDD000, 0xFF00843D, 0xFFFFFFFF, "FCN", CrestPattern.STAR, "Ligue 1"),
-        "نيس" to ClubCrestStyle(0xFFCC0000, 0xFF111111, 0xFFF5B700, "OGCN", CrestPattern.EAGLE, "Ligue 1"),
-        "ليستر سيتي" to ClubCrestStyle(0xFF003090, 0xFFFDBE11, 0xFFFFFFFF, "LCFC", CrestPattern.CROWN, "Premier League"),
+        "نانت" to ClubCrestStyle(0xFFFDD000, 0xFF00843D, 0xFFFFFFFF, "FCN", CrestPattern.STAR, "Ligue 1 McDonald's"),
+        "نيس" to ClubCrestStyle(0xFFCC0000, 0xFF111111, 0xFFF5B700, "OGCN", CrestPattern.EAGLE, "Ligue 1 McDonald's"),
+        "ليستر سيتي" to ClubCrestStyle(0xFF003090, 0xFFFDBE11, 0xFFFFFFFF, "LCFC", CrestPattern.CROWN, "EFL Championship"),
         "أساطير الفيفا" to ClubCrestStyle(0xFF1F1808, 0xFFF5B700, 0xFFFFFFFF, "ICON", CrestPattern.CROWN, "FIFA Icons"),
         // FC 27 English Club Name Mappings
-        "Real Madrid" to ClubCrestStyle(0xFFFFFFFF, 0xFF0F2B5B, 0xFFF5B700, "RMCF", CrestPattern.CROWN, "LaLiga"),
-        "FC Barcelona" to ClubCrestStyle(0xFFA50044, 0xFF004D98, 0xFFEDBB00, "FCB", CrestPattern.STRIPES_VERT, "LaLiga"),
-        "Atlético de Madrid" to ClubCrestStyle(0xFFCB3524, 0xFFFFFFFF, 0xFF1D2C59, "ATM", CrestPattern.STRIPES_VERT, "LaLiga"),
+        "Real Madrid" to ClubCrestStyle(0xFFFFFFFF, 0xFF0F2B5B, 0xFFF5B700, "RMCF", CrestPattern.CROWN, "LALIGA EA SPORTS"),
+        "FC Barcelona" to ClubCrestStyle(0xFFA50044, 0xFF004D98, 0xFFEDBB00, "FCB", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "Atlético de Madrid" to ClubCrestStyle(0xFFCB3524, 0xFFFFFFFF, 0xFF1D2C59, "ATM", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "Athletic Club" to ClubCrestStyle(0xFFEE2523, 0xFFFFFFFF, 0xFF111111, "ATH", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "Villarreal CF" to ClubCrestStyle(0xFFFCE400, 0xFF005187, 0xFFFFFFFF, "VIL", CrestPattern.HALVES, "LALIGA EA SPORTS"),
+        "Real Betis" to ClubCrestStyle(0xFF00954C, 0xFFFFFFFF, 0xFFF5B700, "RBB", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "Real Sociedad" to ClubCrestStyle(0xFF0067B1, 0xFFFFFFFF, 0xFFF5B700, "RSO", CrestPattern.STRIPES_VERT, "LALIGA EA SPORTS"),
+        "Sevilla FC" to ClubCrestStyle(0xFFFFFFFF, 0xFFD40E14, 0xFFF5B700, "SFC", CrestPattern.STRIPES_DIAG, "LALIGA EA SPORTS"),
         "Manchester City" to ClubCrestStyle(0xFF6CABDD, 0xFF1C2C5B, 0xFFFFC659, "MCFC", CrestPattern.EAGLE, "Premier League"),
         "Liverpool" to ClubCrestStyle(0xFFC8102E, 0xFF00B2A9, 0xFFF6EB61, "LFC", CrestPattern.EAGLE, "Premier League"),
         "Arsenal" to ClubCrestStyle(0xFFEF0107, 0xFFFFFFFF, 0xFF9C824A, "AFC", CrestPattern.CHEVRON, "Premier League"),
         "Chelsea" to ClubCrestStyle(0xFF034694, 0xFFDBA111, 0xFFFFFFFF, "CFC", CrestPattern.CROWN, "Premier League"),
+        "Man Utd" to ClubCrestStyle(0xFFDA291C, 0xFFFBE122, 0xFF1A1A1A, "MUFC", CrestPattern.CROWN, "Premier League"),
         "Manchester Utd" to ClubCrestStyle(0xFFDA291C, 0xFFFBE122, 0xFF1A1A1A, "MUFC", CrestPattern.CROWN, "Premier League"),
         "Tottenham Hotspur" to ClubCrestStyle(0xFFFFFFFF, 0xFF132257, 0xFF9FB4D6, "THFC", CrestPattern.HALVES, "Premier League"),
+        "Spurs" to ClubCrestStyle(0xFFFFFFFF, 0xFF132257, 0xFF9FB4D6, "THFC", CrestPattern.HALVES, "Premier League"),
         "Newcastle Utd" to ClubCrestStyle(0xFF181818, 0xFFFFFFFF, 0xFF00B6F0, "NUFC", CrestPattern.STRIPES_VERT, "Premier League"),
+        "Aston Villa" to ClubCrestStyle(0xFF670E36, 0xFF95BFE5, 0xFFFEE505, "AVFC", CrestPattern.HALVES, "Premier League"),
         "FC Bayern München" to ClubCrestStyle(0xFFDC052D, 0xFF0066B2, 0xFFFFFFFF, "FCB", CrestPattern.STRIPES_DIAG, "Bundesliga"),
         "Bayer 04 Leverkusen" to ClubCrestStyle(0xFFE32221, 0xFF111111, 0xFFF2C94C, "B04", CrestPattern.STRIPES_DIAG, "Bundesliga"),
         "Borussia Dortmund" to ClubCrestStyle(0xFFFDE100, 0xFF111111, 0xFFFFFFFF, "BVB", CrestPattern.HALVES, "Bundesliga"),
-        "Paris SG" to ClubCrestStyle(0xFF004170, 0xFFDA291C, 0xFFFFFFFF, "PSG", CrestPattern.CHEVRON, "Ligue 1"),
-        "Lombardia FC" to ClubCrestStyle(0xFF010E80, 0xFF111111, 0xFFF5B700, "IM", CrestPattern.STRIPES_VERT, "Serie A"),
-        "Milano FC" to ClubCrestStyle(0xFFFB090B, 0xFF111111, 0xFFF5B700, "ACM", CrestPattern.STRIPES_VERT, "Serie A"),
-        "Juventus" to ClubCrestStyle(0xFF111111, 0xFFFFFFFF, 0xFFF5B700, "J", CrestPattern.STRIPES_VERT, "Serie A"),
-        "SSC Napoli" to ClubCrestStyle(0xFF0082CA, 0xFF003C82, 0xFFFFFFFF, "N", CrestPattern.STAR, "Serie A"),
+        "RB Leipzig" to ClubCrestStyle(0xFFDD0741, 0xFFFFFFFF, 0xFF001F47, "RBL", CrestPattern.CHEVRON, "Bundesliga"),
+        "Eintracht Frankfurt" to ClubCrestStyle(0xFFE1000F, 0xFF111111, 0xFFFFFFFF, "SGE", CrestPattern.EAGLE, "Bundesliga"),
+        "Paris SG" to ClubCrestStyle(0xFF004170, 0xFFDA291C, 0xFFFFFFFF, "PSG", CrestPattern.CHEVRON, "Ligue 1 McDonald's"),
+        "OM" to ClubCrestStyle(0xFFFFFFFF, 0xFF009DDC, 0xFFF5B700, "OM", CrestPattern.STAR, "Ligue 1 McDonald's"),
+        "OL" to ClubCrestStyle(0xFFFFFFFF, 0xFF1D418A, 0xFFDA291C, "OL", CrestPattern.CHEVRON, "Ligue 1 McDonald's"),
+        "AS Monaco" to ClubCrestStyle(0xFFE51B22, 0xFFFFFFFF, 0xFFF5B700, "ASM", CrestPattern.STRIPES_DIAG, "Ligue 1 McDonald's"),
+        "Lombardia FC" to ClubCrestStyle(0xFF010E80, 0xFF111111, 0xFFF5B700, "IM", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "Milano FC" to ClubCrestStyle(0xFFFB090B, 0xFF111111, 0xFFF5B700, "ACM", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "Juventus" to ClubCrestStyle(0xFF111111, 0xFFFFFFFF, 0xFFF5B700, "J", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
+        "SSC Napoli" to ClubCrestStyle(0xFF0082CA, 0xFF003C82, 0xFFFFFFFF, "N", CrestPattern.STAR, "Serie A Enilive"),
+        "Roma FC" to ClubCrestStyle(0xFF8E1F2F, 0xFFF0BC42, 0xFFFFFFFF, "ASR", CrestPattern.HALVES, "Serie A Enilive"),
+        "AS Roma" to ClubCrestStyle(0xFF8E1F2F, 0xFFF0BC42, 0xFFFFFFFF, "ASR", CrestPattern.HALVES, "Serie A Enilive"),
+        "Atalanta" to ClubCrestStyle(0xFF1E71B8, 0xFF111111, 0xFFFFFFFF, "ATA", CrestPattern.STRIPES_VERT, "Serie A Enilive"),
         "Al Hilal" to ClubCrestStyle(0xFF0057B8, 0xFF002E6D, 0xFFFFFFFF, "HFC", CrestPattern.STAR, "ROSHN Saudi League"),
         "Al Nassr" to ClubCrestStyle(0xFFFDD000, 0xFF00338D, 0xFFFFFFFF, "NFC", CrestPattern.CROWN, "ROSHN Saudi League"),
+        "Al Ittihad" to ClubCrestStyle(0xFFFDD000, 0xFF111111, 0xFFFFFFFF, "ITT", CrestPattern.STRIPES_VERT, "ROSHN Saudi League"),
+        "Al Ahli" to ClubCrestStyle(0xFF006A38, 0xFFFFFFFF, 0xFFF5B700, "AHL", CrestPattern.EAGLE, "ROSHN Saudi League"),
+        "Al Qadsiah" to ClubCrestStyle(0xFFE30613, 0xFFFFD100, 0xFFFFFFFF, "QAD", CrestPattern.HALVES, "ROSHN Saudi League"),
         "Inter Miami CF" to ClubCrestStyle(0xFFF7B5CD, 0xFF111111, 0xFFFFFFFF, "IMCF", CrestPattern.EAGLE, "MLS"),
-        "Trabzonspor" to ClubCrestStyle(0xFF7B112B, 0xFF38A5E0, 0xFFFFFFFF, "TS", CrestPattern.HALVES, "Süper Lig"),
+        "LAFC" to ClubCrestStyle(0xFF111111, 0xFFC39E6D, 0xFFFFFFFF, "LAFC", CrestPattern.CROWN, "MLS"),
+        "Ajax" to ClubCrestStyle(0xFFD2122E, 0xFFFFFFFF, 0xFF111111, "AJAX", CrestPattern.STRIPES_VERT, "Eredivisie"),
+        "PSV" to ClubCrestStyle(0xFFED1C24, 0xFFFFFFFF, 0xFF111111, "PSV", CrestPattern.STRIPES_VERT, "Eredivisie"),
+        "Feyenoord" to ClubCrestStyle(0xFFE4032E, 0xFFFFFFFF, 0xFF111111, "FEY", CrestPattern.HALVES, "Eredivisie"),
+        "SL Benfica" to ClubCrestStyle(0xFFE83030, 0xFFFFFFFF, 0xFFF5B700, "SLB", CrestPattern.EAGLE, "Liga Portugal"),
+        "FC Porto" to ClubCrestStyle(0xFF00428C, 0xFFFFFFFF, 0xFFF5B700, "FCP", CrestPattern.STRIPES_VERT, "Liga Portugal"),
+        "Sporting CP" to ClubCrestStyle(0xFF008B45, 0xFFFFFFFF, 0xFFF5B700, "SCP", CrestPattern.CHEVRON, "Liga Portugal"),
+        "Galatasaray" to ClubCrestStyle(0xFFA90432, 0xFFFDB912, 0xFFFFFFFF, "GS", CrestPattern.HALVES, "Trendyol Süper Lig"),
+        "Fenerbahçe" to ClubCrestStyle(0xFFFFED00, 0xFF002D72, 0xFFFFFFFF, "FB", CrestPattern.STRIPES_VERT, "Trendyol Süper Lig"),
+        "Beşiktaş" to ClubCrestStyle(0xFF111111, 0xFFFFFFFF, 0xFFE30A17, "BJK", CrestPattern.STRIPES_VERT, "Trendyol Süper Lig"),
+        "Trabzonspor" to ClubCrestStyle(0xFF7B112B, 0xFF38A5E0, 0xFFFFFFFF, "TS", CrestPattern.HALVES, "Trendyol Süper Lig"),
         "Chicago Fire FC" to ClubCrestStyle(0xFFFF0000, 0xFF14193D, 0xFFFFFFFF, "CFFC", CrestPattern.CHEVRON, "MLS"),
+        "London City" to ClubCrestStyle(0xFF1B365D, 0xFF5BC2E7, 0xFFFFFFFF, "LC", CrestPattern.STAR, "Barclays WSL"),
+        "River Plate" to ClubCrestStyle(0xFFFFFFFF, 0xFFD50032, 0xFF111111, "CARP", CrestPattern.STRIPES_DIAG, "LPF"),
+        "Boca Juniors" to ClubCrestStyle(0xFF003884, 0xFFF3B229, 0xFFFFFFFF, "CABJ", CrestPattern.CHEVRON, "LPF"),
+        "Flamengo" to ClubCrestStyle(0xFFC8102E, 0xFF111111, 0xFFFFFFFF, "CRF", CrestPattern.CHEVRON, "CONMEBOL Libertadores"),
+        "Al Ain" to ClubCrestStyle(0xFF4B286D, 0xFFFFFFFF, 0xFFF5B700, "AIN", CrestPattern.CROWN, "United Emirates League"),
         // National Teams (World Cup)
         "منتخب مصر" to ClubCrestStyle(0xFFCE1126, 0xFF111111, 0xFFC09300, "EGY", CrestPattern.EAGLE, "FIFA World Cup"),
         "منتخب المغرب" to ClubCrestStyle(0xFFC1272D, 0xFF006233, 0xFFF5B700, "MAR", CrestPattern.STAR, "FIFA World Cup"),
@@ -186,15 +324,41 @@ object FootballCatalog {
         "منتخب البرتغال" to ClubCrestStyle(0xFFDA291C, 0xFF046A38, 0xFFFFE900, "POR", CrestPattern.CROWN, "FIFA World Cup")
     )
 
+    private val dynamicCrestPalettes: List<Pair<Long, Long>> = listOf(
+        0xFF00B4D8L to 0xFF03045EL,
+        0xFFE63946L to 0xFF1D3557L,
+        0xFFF4A261L to 0xFF264653L,
+        0xFF2A9D8FL to 0xFF1B263BL,
+        0xFFFFBE0BL to 0xFF3A0CA3L,
+        0xFFFB5607L to 0xFF2B2D42L,
+        0xFF8338ECL to 0xFF14213DL,
+        0xFF06D6A0L to 0xFF073B4CL,
+        0xFFEF476FL to 0xFF112A46L,
+        0xFF4CC9F0L to 0xFF240046L,
+        0xFF90BE6DL to 0xFF22333BL,
+        0xFFF9C74FL to 0xFF3D0C11L
+    )
+
     fun crestForClub(clubName: String): ClubCrestStyle {
         val exact = clubCrestStyles[clubName]
         if (exact != null) return exact
         val partial = clubCrestStyles.entries.firstOrNull { (k, _) ->
-            clubName.contains(k) || k.contains(clubName)
+            clubName.equals(k, ignoreCase = true) ||
+                (k.length >= 4 && clubName.contains(k, ignoreCase = true))
         }?.value
         if (partial != null) return partial
-        val initials = clubName.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase().ifEmpty { "FC" }
-        return ClubCrestStyle(0xFF00E676, 0xFF0F192D, 0xFFF5B700, initials, CrestPattern.STAR, "Club")
+
+        val words = clubName.split(" ", "-").filter { it.isNotBlank() && it.length > 1 }
+        val initials = when {
+            words.size >= 2 -> words.take(2).joinToString("") { it.take(1) }.uppercase()
+            clubName.length >= 3 -> clubName.take(3).uppercase()
+            else -> clubName.uppercase().ifEmpty { "FC" }
+        }
+        val hash = kotlin.math.abs(clubName.hashCode())
+        val (primary, secondary) = dynamicCrestPalettes[hash % dynamicCrestPalettes.size]
+        val pattern = CrestPattern.entries[hash % CrestPattern.entries.size]
+        val leagueLabel = Fc27Database.clubInfo(clubName)?.league ?: "EA FC 27"
+        return ClubCrestStyle(primary, secondary, 0xFFF5B700, initials, pattern, leagueLabel)
     }
 
     val playerPool: List<PlayerTemplate> = listOf(

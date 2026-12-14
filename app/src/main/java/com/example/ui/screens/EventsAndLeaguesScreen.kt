@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -32,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -52,10 +55,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.FutChampionsRankDef
 import com.example.data.LeagueClub
 import com.example.data.LiveEventDef
+import com.example.data.RealLeagueDef
 import com.example.data.RivalsDivisionDef
 import com.example.data.formatCoins
 import com.example.data.formatEuroValue
@@ -147,8 +153,14 @@ private fun DivisionRivalsTab(
     val pts = (data.eventProgress.firstOrNull { it.eventKey == "rivals_points" }?.stage ?: 0).coerceIn(0, 20)
     val curDiv = FootballCatalog.rivalsDivisions.first { it.divisionLevel == divNum }
     val rewardReady = pts >= curDiv.targetPoints
-    val rivalClub = remember(divNum, pts) {
-        FootballCatalog.licensedClubs[(divNum + pts) % FootballCatalog.licensedClubs.size]
+    val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+    val rivalClub = remember(divNum, pts, fc27Clubs) {
+        if (fc27Clubs.isNotEmpty()) {
+            val pool = fc27Clubs.take(40)
+            pool[(divNum * 3 + pts) % pool.size].name
+        } else {
+            FootballCatalog.licensedClubs[(divNum + pts) % FootballCatalog.licensedClubs.size]
+        }
     }
 
     LazyColumn(
@@ -298,7 +310,15 @@ private fun FutChampionsTab(
     val played = (data.eventProgress.firstOrNull { it.eventKey == "fut_champions_played" }?.stage ?: 0).coerceIn(0, 15)
     val currentRank = FootballCatalog.futChampionsRanks.firstOrNull { wins >= it.minWins }
         ?: FootballCatalog.futChampionsRanks.last()
-    val rivalClub = FootballCatalog.licensedClubs[(played * 3 + 1) % FootballCatalog.licensedClubs.size]
+    val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+    val rivalClub = remember(played, fc27Clubs) {
+        if (fc27Clubs.isNotEmpty()) {
+            val pool = fc27Clubs.take(28)
+            pool[(played * 3 + 1) % pool.size].name
+        } else {
+            FootballCatalog.licensedClubs[(played * 3 + 1) % FootballCatalog.licensedClubs.size]
+        }
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -563,8 +583,58 @@ private fun LeaguesTab(
     data: GameDashboardData,
     onPlayLeagueMatch: (LeagueClub) -> Unit
 ) {
-    var selectedLeagueIdx by remember { mutableIntStateOf(0) }
-    val activeLeague = FootballCatalog.realLeagues[selectedLeagueIdx]
+    val fc27Leagues by Fc27Database.leagues.collectAsStateWithLifecycle()
+    var leagueSearch by remember { mutableStateOf("") }
+    var selectedLeagueId by remember { mutableStateOf("premier_league") }
+    var manualOpponentName by remember { mutableStateOf<String?>(null) }
+
+    val allLeagues: List<RealLeagueDef> = remember(fc27Leagues) {
+        if (fc27Leagues.isNotEmpty()) {
+            fc27Leagues.map { lg ->
+                val maxOvr = lg.clubs.maxOfOrNull { it.ovr } ?: 85
+                RealLeagueDef(
+                    id = lg.id,
+                    titleAr = lg.titleAr,
+                    subtitleEn = lg.name,
+                    badgeCode = lg.badgeCode,
+                    clubs = lg.clubs.mapIndexed { idx, c ->
+                        val pts = (26 - idx + ((c.ovr - (maxOvr - 12)).coerceAtLeast(0) / 2)).coerceIn(4, 34)
+                        val gd = (pts - 15) + (c.ovr - 75) / 2
+                        LeagueClub(
+                            name = c.name,
+                            ovr = c.ovr,
+                            basePoints = pts,
+                            baseGd = gd
+                        )
+                    }
+                )
+            }
+        } else {
+            FootballCatalog.realLeagues
+        }
+    }
+
+    val filteredLeagues = remember(allLeagues, leagueSearch) {
+        val q = leagueSearch.trim()
+        if (q.isEmpty()) {
+            allLeagues
+        } else {
+            val alias = FootballCatalog.clubEnglishAlias(q)
+            allLeagues.filter { lg ->
+                lg.titleAr.contains(q, ignoreCase = true) ||
+                    lg.subtitleEn.contains(q, ignoreCase = true) ||
+                    lg.badgeCode.contains(q, ignoreCase = true) ||
+                    lg.clubs.any { c ->
+                        c.name.contains(q, ignoreCase = true) ||
+                            (alias != null && c.name.contains(alias, ignoreCase = true))
+                    }
+            }.ifEmpty { allLeagues }
+        }
+    }
+
+    val activeLeague = remember(filteredLeagues, selectedLeagueId) {
+        filteredLeagues.firstOrNull { it.id == selectedLeagueId } ?: filteredLeagues.first()
+    }
 
     val userRow = LeagueClub(
         name = data.career.managedClub,
@@ -572,34 +642,66 @@ private fun LeaguesTab(
         basePoints = data.career.leaguePoints,
         baseGd = data.career.goalsFor - data.career.goalsAgainst
     )
-    val leagueClubs = if (activeLeague.clubs.any { it.name == data.career.managedClub }) {
-        activeLeague.clubs.map { if (it.name == data.career.managedClub) userRow else it }
+    val leagueClubs = if (activeLeague.clubs.any { it.name.equals(data.career.managedClub, ignoreCase = true) }) {
+        activeLeague.clubs.map { if (it.name.equals(data.career.managedClub, ignoreCase = true)) userRow else it }
     } else {
         activeLeague.clubs + userRow
     }
     val table = leagueClubs.sortedWith(compareByDescending<LeagueClub> { it.basePoints }.thenByDescending { it.baseGd })
 
-    val opponents = activeLeague.clubs.filter { it.name != data.career.managedClub }.ifEmpty { activeLeague.clubs }
-    val nextOpponent = opponents[(data.career.leagueWins + data.career.leagueDraws + data.career.leagueLosses) % opponents.size]
+    val opponents = activeLeague.clubs.filter { !it.name.equals(data.career.managedClub, ignoreCase = true) }
+        .ifEmpty { activeLeague.clubs }
+    val defaultOpponent = opponents[(data.career.leagueWins + data.career.leagueDraws + data.career.leagueLosses) % opponents.size]
+    val nextOpponent = opponents.firstOrNull { it.name == manualOpponentName } ?: defaultOpponent
+    val opponentClubInfo = remember(nextOpponent.name) { Fc27Database.clubInfo(nextOpponent.name) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            OutlinedTextField(
+                value = leagueSearch,
+                onValueChange = { leagueSearch = it },
+                placeholder = { Text("ابحث عن دوري أو نادٍ من 63 دوري FC 27 (Premier League, Hilal, Real Madrid...)") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ChampionshipGold) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("leagues_search_input")
+            )
+        }
+
         // Real League Selector
         item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FootballCatalog.realLeagues.indices.toList()) { idx ->
-                    val lg = FootballCatalog.realLeagues[idx]
-                    FilterChip(
-                        selected = selectedLeagueIdx == idx,
-                        onClick = { selectedLeagueIdx = idx },
-                        label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = ChampionshipGold,
-                            selectedLabelColor = StadiumMidnight
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "الدوريات الحقيقية (${filteredLeagues.size} دوري • ${filteredLeagues.sumOf { it.clubs.size }} نادٍ)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(filteredLeagues, key = { it.id }) { lg ->
+                        FilterChip(
+                            selected = activeLeague.id == lg.id,
+                            onClick = {
+                                selectedLeagueId = lg.id
+                                manualOpponentName = null
+                            },
+                            label = {
+                                Text(
+                                    text = "${lg.badgeCode} • ${lg.titleAr} (${lg.clubs.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ChampionshipGold,
+                                selectedLabelColor = StadiumMidnight
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -622,11 +724,24 @@ private fun LeaguesTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
                             ClubCrestBadge(clubName = data.career.managedClub, size = 32.dp)
                             Text("VS", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, color = ElectricCyan)
                             ClubCrestBadge(clubName = nextOpponent.name, size = 32.dp)
-                            Text(nextOpponent.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Column {
+                                Text(nextOpponent.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                if (opponentClubInfo != null && opponentClubInfo.topPlayers.isNotEmpty()) {
+                                    Text(
+                                        text = "أبرز النجوم: " + opponentClubInfo.topPlayers.take(3).joinToString(" • ") { "${it.name} (${it.ovr})" },
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
                         }
                         Text("OVR ${nextOpponent.ovr}", fontFamily = OutfitFontFamily, fontWeight = FontWeight.Bold, color = ElectricCyan)
                     }
@@ -640,7 +755,7 @@ private fun LeaguesTab(
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("بدء مباراة ${activeLeague.subtitleEn}", fontWeight = FontWeight.Bold)
+                        Text("بدء مباراة ضد ${nextOpponent.name} (${activeLeague.subtitleEn})", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -655,13 +770,20 @@ private fun LeaguesTab(
                     .border(1.dp, StadiumBorder, RoundedCornerShape(18.dp))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = ChampionshipGold, modifier = Modifier.size(20.dp))
-                        Text(
-                            text = "جدول ترتيب ${activeLeague.titleAr}",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = TextPrimary
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.EmojiEvents, contentDescription = null, tint = ChampionshipGold, modifier = Modifier.size(20.dp))
+                            Text(
+                                text = "جدول ترتيب ${activeLeague.titleAr}",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = TextPrimary
+                            )
+                        }
+                        Text("اضغط على أي نادٍ لتحديه", fontSize = 11.sp, color = ElectricCyan)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
@@ -674,11 +796,19 @@ private fun LeaguesTab(
                     HorizontalDivider(color = StadiumBorder)
 
                     table.forEachIndexed { index, club ->
-                        val isUser = club.name == data.career.managedClub
+                        val isUser = club.name.equals(data.career.managedClub, ignoreCase = true)
+                        val isSelectedOpponent = club.name == nextOpponent.name
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (isUser) PitchEmerald.copy(alpha = 0.12f) else StadiumCard)
+                                .background(
+                                    when {
+                                        isUser -> PitchEmerald.copy(alpha = 0.14f)
+                                        isSelectedOpponent -> ElectricCyan.copy(alpha = 0.12f)
+                                        else -> StadiumCard
+                                    }
+                                )
+                                .clickable(enabled = !isUser) { manualOpponentName = club.name }
                                 .padding(vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -697,8 +827,12 @@ private fun LeaguesTab(
                                 ClubCrestBadge(clubName = club.name, size = 24.dp)
                                 Text(
                                     text = club.name,
-                                    fontWeight = if (isUser) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isUser) PitchEmerald else TextPrimary,
+                                    fontWeight = if (isUser || isSelectedOpponent) FontWeight.Bold else FontWeight.Normal,
+                                    color = when {
+                                        isUser -> PitchEmerald
+                                        isSelectedOpponent -> ElectricCyan
+                                        else -> TextPrimary
+                                    },
                                     fontSize = 13.sp
                                 )
                             }

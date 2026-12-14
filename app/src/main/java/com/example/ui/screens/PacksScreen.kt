@@ -113,10 +113,12 @@ fun PacksScreen(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Transfer Market (DLS/FIFA), 1 = Packs & Contracts (FC/eFootball)
     var searchQuery by remember { mutableStateOf("") }
     var posFilter by remember { mutableStateOf(MarketPosFilter.ALL) }
+    var selectedLeague by remember { mutableStateOf<String?>(null) }
     var marketSeed by remember { mutableIntStateOf(0) }
     var showFc27Catalog by remember { mutableStateOf(false) }
 
     val fc27AllPlayers by Fc27Database.players.collectAsStateWithLifecycle()
+    val fc27Leagues by Fc27Database.leagues.collectAsStateWithLifecycle()
 
     val marketListings = remember(marketSeed, searchQuery, posFilter) {
         val base = if (searchQuery.isBlank() && posFilter == MarketPosFilter.ALL) {
@@ -141,14 +143,15 @@ fun PacksScreen(
         base
     }
 
-    val fc27SearchResults: List<Fc27Player> = remember(fc27AllPlayers, searchQuery, posFilter, showFc27Catalog) {
-        if (!showFc27Catalog && searchQuery.isBlank()) {
+    val fc27SearchResults: List<Fc27Player> = remember(fc27AllPlayers, searchQuery, posFilter, selectedLeague, showFc27Catalog) {
+        if (!showFc27Catalog && searchQuery.isBlank() && selectedLeague == null) {
             emptyList()
         } else {
             Fc27Database.search(
                 query = searchQuery,
                 positions = posFilter.positions,
-                limit = 60
+                league = selectedLeague,
+                limit = 80
             )
         }
     }
@@ -204,7 +207,7 @@ fun PacksScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("سوق شراء اللاعبين المباشر", style = MaterialTheme.typography.titleLarge, color = ChampionshipGold)
                             Text(
-                                text = "اشترِ أي نجم فوراً بأسعار الملايين الحقيقية مثل FIFA PC ودريم ليج",
+                                text = "اشترِ أي نجم فوراً من ${fc27Leagues.size.coerceAtLeast(1)} دوري و ${fc27AllPlayers.size} لاعب FC 27",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -225,7 +228,7 @@ fun PacksScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("ابحث بالاسم أو النادي (مبابي، صلاح، ريال مدريد...)") },
+                        placeholder = { Text("ابحث بالاسم أو النادي أو الدوري (مبابي، Real Madrid، Al Hilal...)") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ElectricCyan) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -269,7 +272,39 @@ fun PacksScreen(
                     }
                 }
 
-                if (!showFc27Catalog) {
+                if (fc27Leagues.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                FilterChip(
+                                    selected = selectedLeague == null,
+                                    onClick = { selectedLeague = null },
+                                    label = { Text("كل الدوريات (${fc27Leagues.size})", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ElectricCyan,
+                                        selectedLabelColor = StadiumMidnight
+                                    )
+                                )
+                            }
+                            items(fc27Leagues, key = { "mkt_lg_${it.id}" }) { lg ->
+                                FilterChip(
+                                    selected = selectedLeague == lg.name,
+                                    onClick = {
+                                        selectedLeague = if (selectedLeague == lg.name) null else lg.name
+                                        if (selectedLeague != null) showFc27Catalog = true
+                                    },
+                                    label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ElectricCyan,
+                                        selectedLabelColor = StadiumMidnight
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!showFc27Catalog && selectedLeague == null) {
                     items(marketListings, key = { "${it.name}_${it.club}" }) { player ->
                         val canAfford = club.coins >= player.marketValueEur
                         val bio = FootballCatalog.getBio(player.name, player.age)

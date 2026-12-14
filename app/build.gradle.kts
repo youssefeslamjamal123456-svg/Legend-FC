@@ -138,3 +138,75 @@ dependencies {
   // "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+
+tasks.register("generateFullFc27Assets") {
+  doLast {
+    val csvFile = rootProject.file("public/assets/aistudio/players_e2fe9d84.csv")
+    val outFile = file("src/main/assets/fc27_players.tsv")
+    fun parseCsv(line: String): List<String> {
+      val out = mutableListOf<String>()
+      val cur = StringBuilder()
+      var inQuotes = false
+      var i = 0
+      while (i < line.length) {
+        val ch = line[i]
+        if (ch == '"') {
+          if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+            cur.append('"')
+            i++
+          } else {
+            inQuotes = !inQuotes
+          }
+        } else if (ch == ',' && !inQuotes) {
+          out.add(cur.toString())
+          cur.setLength(0)
+        } else {
+          cur.append(ch)
+        }
+        i++
+      }
+      out.add(cur.toString())
+      return out
+    }
+    val rows = mutableListOf<Pair<Int, String>>()
+    csvFile.bufferedReader(Charsets.UTF_8).useLines { seq ->
+      seq.drop(1).forEach { line ->
+        if (line.isBlank()) return@forEach
+        val c = parseCsv(line)
+        if (c.size < 24) return@forEach
+        val id = c[0].trim().toIntOrNull() ?: return@forEach
+        val common = c[1].trim()
+        val first = c[2].trim()
+        val last = c[3].trim()
+        val name = (if (common.isNotEmpty()) common else "$first $last").replace('\t', ' ').trim()
+        val ovr = c[4].trim().toIntOrNull() ?: return@forEach
+        val tsv = listOf(
+          id.toString(),
+          name,
+          ovr.toString(),
+          c[5].trim(),
+          c[7].trim().replace('\t', ' '),
+          c[8].trim().replace('\t', ' '),
+          c[9].trim().replace('\t', ' '),
+          c[16].trim(),
+          c[18].trim().ifEmpty { "70" },
+          c[19].trim().ifEmpty { "70" },
+          c[20].trim().ifEmpty { "70" },
+          c[21].trim().ifEmpty { "70" },
+          c[22].trim().ifEmpty { "55" },
+          c[23].trim().ifEmpty { "70" },
+          c[12].trim().ifEmpty { "3" },
+          c[13].trim().ifEmpty { "3" },
+          c[11].trim().ifEmpty { "Right" },
+          c[17].trim().replace('\t', ' ')
+        ).joinToString("\t")
+        rows.add(ovr to tsv)
+      }
+    }
+    val sorted = rows.sortedByDescending { it.first }.map { it.second }
+    outFile.writeText(sorted.joinToString("\n") + "\n", Charsets.UTF_8)
+    println("Generated ${sorted.size} players into ${outFile.absolutePath}")
+  }
+}
+

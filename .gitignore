@@ -22,5 +22,5 @@ debug.keystore
 *.apk
 *.aab
 gradle-build.log
-public/assets/aistudio/
+public/assets/aistudio/*.jpg
 

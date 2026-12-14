@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -36,6 +38,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CareerState
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.ManagerPlayer
 import com.example.data.PlayerTemplate
@@ -102,6 +107,28 @@ fun ManagerCareerTab(
 ) {
     var subSection by remember { mutableIntStateOf(0) } // 0 = Transfers, 1 = Youth, 2 = First Team, 3 = Retired
     val windowState = transferWindowForMonth(career.currentMonth)
+    val fc27Leagues by Fc27Database.leagues.collectAsStateWithLifecycle()
+    val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+    val fc27Players by Fc27Database.players.collectAsStateWithLifecycle()
+    var showClubPickerDialog by remember { mutableStateOf(false) }
+    var transferSearchQuery by remember { mutableStateOf("") }
+    var transferLeagueFilter by remember { mutableStateOf<String?>(null) }
+
+    val quickClubs = remember(fc27Clubs, career.managedClub) {
+        val base = if (fc27Clubs.isNotEmpty()) fc27Clubs.take(18).map { it.name } else FootballCatalog.licensedClubs
+        (listOf(career.managedClub) + base).distinct()
+    }
+    val fc27TransferResults = remember(fc27Players, transferSearchQuery, transferLeagueFilter) {
+        if (transferSearchQuery.isBlank() && transferLeagueFilter == null) {
+            emptyList()
+        } else {
+            Fc27Database.search(
+                query = transferSearchQuery,
+                league = transferLeagueFilter,
+                limit = 40
+            ).map { it.toPlayerTemplate() }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -153,9 +180,33 @@ fun ManagerCareerTab(
                         }
                     }
 
-                    // Quick Licensed Club Switcher
+                    // Quick Licensed & FC 27 Club Switcher + Full 754-Club Picker Trigger
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(FootballCatalog.licensedClubs) { clubName ->
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ChampionshipGold.copy(alpha = 0.2f),
+                                modifier = Modifier
+                                    .border(1.dp, ChampionshipGold, RoundedCornerShape(10.dp))
+                                    .clickable { showClubPickerDialog = true }
+                                    .testTag("open_all_clubs_picker")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Filled.Public, contentDescription = null, tint = ChampionshipGold, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "كل الأندية والدوريات (${fc27Clubs.size.coerceAtLeast(19)})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ChampionshipGold
+                                    )
+                                }
+                            }
+                        }
+                        items(quickClubs) { clubName ->
                             val selected = clubName == career.managedClub
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -245,14 +296,44 @@ fun ManagerCareerTab(
         when (subSection) {
             0 -> {
                 item {
-                    Text(
-                        text = if (windowState.open) "لاعبو السوق والأساطير المتاحون (أسعار يورو حقيقية)" else "السوق مغلق حالياً — تقدّم إلى يناير (شتوية) أو يوليو (صيفية) للتفاوض",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (windowState.open) PitchEmerald else ChampionshipGold
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (windowState.open) "لاعبو السوق والأساطير المتاحون (${fc27Players.size} نجم FC 27)" else "السوق مغلق حالياً — تقدّم إلى يناير (شتوية) أو يوليو (صيفية) للتفاوض",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (windowState.open) PitchEmerald else ChampionshipGold
+                        )
+                        OutlinedTextField(
+                            value = transferSearchQuery,
+                            onValueChange = { transferSearchQuery = it },
+                            placeholder = { Text("ابحث عن أي لاعب للتعاقد (Haaland, Salah, Al Hilal...)") },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ElectricCyan) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (fc27Leagues.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                item {
+                                    FilterChip(
+                                        selected = transferLeagueFilter == null,
+                                        onClick = { transferLeagueFilter = null },
+                                        label = { Text("النجوم والأساطير", fontSize = 11.sp) }
+                                    )
+                                }
+                                items(fc27Leagues.take(20), key = { "mgr_tr_${it.id}" }) { lg ->
+                                    FilterChip(
+                                        selected = transferLeagueFilter == lg.name,
+                                        onClick = { transferLeagueFilter = lg.name },
+                                        label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
-                items(FootballCatalog.playerPool, key = { "${it.name}_${it.club}" }) { target ->
+                val transferTargets = if (fc27TransferResults.isNotEmpty()) fc27TransferResults else FootballCatalog.playerPool
+                items(transferTargets, key = { "${it.name}_${it.club}_${it.ovr}" }) { target ->
                     val bio = FootballCatalog.getBio(target.name, target.age, career.seasonYear)
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -908,6 +989,111 @@ fun ManagerCareerTab(
                         ) {
                             Text("إغلاق", fontWeight = FontWeight.Bold)
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClubPickerDialog) {
+        var clubSearch by remember { mutableStateOf("") }
+        var pickerLeague by remember { mutableStateOf<String?>(null) }
+        val matchingClubs = remember(clubSearch, pickerLeague, fc27Clubs) {
+            Fc27Database.searchClubs(query = clubSearch, league = pickerLeague, limit = 80)
+        }
+        Dialog(onDismissRequest = { showClubPickerDialog = false }) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = StadiumCard,
+                modifier = Modifier
+                    .widthIn(max = 580.dp)
+                    .fillMaxWidth()
+                    .border(1.5.dp, ChampionshipGold, RoundedCornerShape(22.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "اختر ناديك من ${fc27Leagues.size} دوري و ${fc27Clubs.size} نادٍ",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = ChampionshipGold
+                    )
+                    OutlinedTextField(
+                        value = clubSearch,
+                        onValueChange = { clubSearch = it },
+                        placeholder = { Text("ابحث باسم النادي أو الدوري...") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ElectricCyan) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = pickerLeague == null,
+                                onClick = { pickerLeague = null },
+                                label = { Text("الكل", fontSize = 11.sp) }
+                            )
+                        }
+                        items(fc27Leagues, key = { "pk_lg_${it.id}" }) { lg ->
+                            FilterChip(
+                                selected = pickerLeague == lg.name,
+                                onClick = { pickerLeague = lg.name },
+                                label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(matchingClubs, key = { "${it.league}_${it.name}" }) { club ->
+                            val isSelected = club.name.equals(career.managedClub, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) PitchEmerald.copy(alpha = 0.18f) else StadiumCardElevated,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, if (isSelected) PitchEmerald else StadiumBorder, RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        onSelectClub(club.name)
+                                        showClubPickerDialog = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        ClubCrestBadge(clubName = club.name, size = 28.dp)
+                                        Column {
+                                            Text(club.name, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 13.sp)
+                                            Text("${club.league} • ${club.playerCount} لاعب", fontSize = 11.sp, color = TextSecondary)
+                                        }
+                                    }
+                                    Text(
+                                        text = "OVR ${club.ovr}",
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ChampionshipGold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { showClubPickerDialog = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("إغلاق")
                     }
                 }
             }

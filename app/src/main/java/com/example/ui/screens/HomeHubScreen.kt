@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material3.Button
@@ -41,6 +42,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +66,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.PersonalityType
 import com.example.data.formatEuroValue
@@ -420,21 +424,57 @@ fun HomeHubScreen(
         }
     }
 
-    // Kick-Off Custom Match Dialog (Real Clubs & National Teams)
+    // Kick-Off Custom Match Dialog (All 63 FC 27 Leagues, 754 Real Clubs & National Teams)
     if (showKickOffDialog) {
-        val allTeams = remember {
-            FootballCatalog.licensedClubs.map { it to 86 } +
-                FootballCatalog.nationalTeams.map { it.name to it.ovr }
+        val fc27Leagues by Fc27Database.leagues.collectAsStateWithLifecycle()
+        val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+        var selectedCategory by remember { mutableStateOf("FEATURED") } // FEATURED, NATIONAL, or league.name
+        var clubQuery by remember { mutableStateOf("") }
+
+        val displayedTeams = remember(selectedCategory, clubQuery, fc27Clubs) {
+            val q = clubQuery.trim()
+            when {
+                q.isNotEmpty() -> {
+                    val natMatches = FootballCatalog.nationalTeams
+                        .filter { it.name.contains(q, ignoreCase = true) }
+                        .map { it.name to it.ovr }
+                    val fcMatches = Fc27Database.searchClubs(
+                        query = q,
+                        league = if (selectedCategory in listOf("FEATURED", "NATIONAL")) null else selectedCategory,
+                        limit = 40
+                    ).map { it.name to it.ovr }
+                    (natMatches + fcMatches).distinctBy { it.first }
+                }
+                selectedCategory == "NATIONAL" -> {
+                    FootballCatalog.nationalTeams.map { it.name to it.ovr }
+                }
+                selectedCategory == "FEATURED" -> {
+                    val topFc = fc27Clubs.take(18).map { it.name to it.ovr }
+                    if (topFc.isNotEmpty()) {
+                        topFc + FootballCatalog.nationalTeams.take(4).map { it.name to it.ovr }
+                    } else {
+                        FootballCatalog.licensedClubs.map { it to 86 } + FootballCatalog.nationalTeams.map { it.name to it.ovr }
+                    }
+                }
+                else -> {
+                    Fc27Database.searchClubs(league = selectedCategory, limit = 40).map { it.name to it.ovr }
+                }
+            }
         }
+
         var homePick by remember { mutableStateOf(data.club.clubName) }
-        var awayPick by remember { mutableStateOf("برشلونة") }
+        var awayPick by remember {
+            mutableStateOf(
+                displayedTeams.firstOrNull { it.first != data.club.clubName }?.first ?: "FC Barcelona"
+            )
+        }
 
         Dialog(onDismissRequest = { showKickOffDialog = false }) {
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = StadiumCard,
                 modifier = Modifier
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .border(1.5.dp, PitchEmerald, RoundedCornerShape(22.dp))
             ) {
@@ -444,16 +484,64 @@ fun HomeHubScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("مباراة سريعة (Kick-Off 3D)", style = MaterialTheme.typography.titleLarge, color = ChampionshipGold)
+                    Text("مباراة سريعة (Kick-Off 3D • ${fc27Clubs.size.coerceAtLeast(19)} نادٍ)", style = MaterialTheme.typography.titleLarge, color = ChampionshipGold)
 
-                    Text("فريقك:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PitchEmerald)
+                    OutlinedTextField(
+                        value = clubQuery,
+                        onValueChange = { clubQuery = it },
+                        placeholder = { Text("ابحث عن أي نادٍ أو منتخب (Real Madrid, Al Hilal, Zamalek...)") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ElectricCyan) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("kickoff_club_search")
+                    )
+
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = selectedCategory == "FEATURED",
+                                onClick = { selectedCategory = "FEATURED" },
+                                label = { Text("نخبة العالم", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ChampionshipGold,
+                                    selectedLabelColor = StadiumMidnight
+                                )
+                            )
+                        }
+                        item {
+                            FilterChip(
+                                selected = selectedCategory == "NATIONAL",
+                                onClick = { selectedCategory = "NATIONAL" },
+                                label = { Text("المنتخبات", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ChampionshipGold,
+                                    selectedLabelColor = StadiumMidnight
+                                )
+                            )
+                        }
+                        items(fc27Leagues, key = { "ko_lg_${it.id}" }) { lg ->
+                            FilterChip(
+                                selected = selectedCategory == lg.name,
+                                onClick = { selectedCategory = lg.name },
+                                label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ChampionshipGold,
+                                    selectedLabelColor = StadiumMidnight
+                                )
+                            )
+                        }
+                    }
+
+                    Text("فريقك ($homePick):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = PitchEmerald)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(allTeams, key = { "h_${it.first}" }) { (name, _) ->
+                        items(displayedTeams, key = { "h_${it.first}" }) { (name, ovr) ->
                             FilterChip(
                                 selected = homePick == name,
                                 onClick = { homePick = name },
                                 leadingIcon = { ClubCrestBadge(clubName = name, size = 18.dp) },
-                                label = { Text(name, fontSize = 11.sp) },
+                                label = { Text("$name ($ovr)", fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = PitchEmerald,
                                     selectedLabelColor = StadiumMidnight
@@ -462,14 +550,14 @@ fun HomeHubScreen(
                         }
                     }
 
-                    Text("الخصم:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ElectricCyan)
+                    Text("الخصم ($awayPick):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ElectricCyan)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(allTeams.filter { it.first != homePick }, key = { "a_${it.first}" }) { (name, _) ->
+                        items(displayedTeams.filter { it.first != homePick }, key = { "a_${it.first}" }) { (name, ovr) ->
                             FilterChip(
                                 selected = awayPick == name,
                                 onClick = { awayPick = name },
                                 leadingIcon = { ClubCrestBadge(clubName = name, size = 18.dp) },
-                                label = { Text(name, fontSize = 11.sp) },
+                                label = { Text("$name ($ovr)", fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = ElectricCyan,
                                     selectedLabelColor = StadiumMidnight
@@ -484,8 +572,12 @@ fun HomeHubScreen(
                         }
                         Button(
                             onClick = {
-                                val hOvr = allTeams.firstOrNull { it.first == homePick }?.second ?: data.clubOvr
-                                val aOvr = allTeams.firstOrNull { it.first == awayPick }?.second ?: 86
+                                val hOvr = Fc27Database.clubInfo(homePick)?.ovr
+                                    ?: displayedTeams.firstOrNull { it.first == homePick }?.second
+                                    ?: data.clubOvr
+                                val aOvr = Fc27Database.clubInfo(awayPick)?.ovr
+                                    ?: displayedTeams.firstOrNull { it.first == awayPick }?.second
+                                    ?: 85
                                 showKickOffDialog = false
                                 onKickOffCustomMatch(homePick, awayPick, hOvr, aOvr)
                             },
@@ -502,8 +594,12 @@ fun HomeHubScreen(
 
     // Play vs Friends 1v1 Modal (Pass & Play Penalty Duel + System Share Invite)
     if (showFriendsDuelDialog) {
+        val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+        val quickDuelClubs = remember(fc27Clubs) {
+            if (fc27Clubs.isNotEmpty()) fc27Clubs.take(20).map { it.name } else FootballCatalog.licensedClubs
+        }
         var p1Club by remember { mutableStateOf(data.club.clubName) }
-        var p2Club by remember { mutableStateOf("برشلونة") }
+        var p2Club by remember { mutableStateOf(quickDuelClubs.firstOrNull { it != data.club.clubName } ?: "FC Barcelona") }
         var p1Score by remember { mutableIntStateOf(0) }
         var p2Score by remember { mutableIntStateOf(0) }
         var round by remember { mutableIntStateOf(1) }

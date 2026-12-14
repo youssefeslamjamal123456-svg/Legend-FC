@@ -7,6 +7,7 @@ import com.example.data.CareerDilemma
 import com.example.data.CareerState
 import com.example.data.ClubProfile
 import com.example.data.EventProgress
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.GameDataSource
 import com.example.data.LiveEventDef
@@ -116,6 +117,7 @@ class GameViewModel(
     private var joyX: Float = 0f
     private var joyY: Float = 0f
     private var sprinting: Boolean = false
+    private var pressing: Boolean = false
 
     private val _negotiation = MutableStateFlow<NegotiationState?>(null)
     val negotiation: StateFlow<NegotiationState?> = _negotiation.asStateFlow()
@@ -356,8 +358,9 @@ class GameViewModel(
         if (_playableMatch.value != null) return
         val dashboard = (dashboardState.value as? UiState.Success)?.data
         val starterNames = dashboard?.starters?.map { it.name }.orEmpty()
+        val awayNames = Fc27Database.playersForClub(awayClub, 11).map { it.name }
         val proName = if (isPlayerCareerMatch) dashboard?.career?.playerName else null
-        val players = PlayableMatchEngine.createInitialPlayers(starterNames, proName)
+        val players = PlayableMatchEngine.createInitialPlayers(starterNames, awayNames, proName)
 
         val session = PlayableMatchState(
             titleAr = titleAr,
@@ -374,29 +377,31 @@ class GameViewModel(
             players = players,
             ball = com.example.ui.gameplay.PitchBall(
                 x = 0.50f,
-                y = 0.54f,
+                y = 0.52f,
                 ownerTeam = 0,
-                ownerIndex = 5,
-                lastTouchHomeIndex = 5
+                ownerIndex = 10,
+                lastTouchHomeIndex = 10
             ),
-            controlledHomeIndex = 5
+            controlledHomeIndex = 10
         )
         joyX = 0f
         joyY = 0f
         sprinting = false
+        pressing = false
         _playableMatch.value = session
         startMatchLoop()
     }
 
-    fun updateJoystick(x: Float, y: Float, sprint: Boolean) {
+    fun updateJoystick(x: Float, y: Float, sprint: Boolean, press: Boolean = false) {
         joyX = x
         joyY = y
         sprinting = sprint
+        pressing = press
     }
 
     fun passBall(throughBall: Boolean) {
         val cur = _playableMatch.value ?: return
-        _playableMatch.value = PlayableMatchEngine.performPass(cur, throughBall)
+        _playableMatch.value = PlayableMatchEngine.performPass(cur, throughBall, joyX, joyY)
     }
 
     fun shootBall(power: Float, aimX: Float) {
@@ -455,7 +460,7 @@ class GameViewModel(
                     }
                     break
                 }
-                val next = PlayableMatchEngine.step(cur, 0.028f, joyX, joyY, sprinting)
+                val next = PlayableMatchEngine.step(cur, 0.028f, joyX, joyY, sprinting, pressing)
                 _playableMatch.value = next
                 if (next.finished && !next.rewardsClaimed) {
                     _playableMatch.value = next.copy(rewardsClaimed = true)

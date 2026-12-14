@@ -27,12 +27,18 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +46,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CareerState
+import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
 import com.example.data.formatEuroValue
 import com.example.ui.components.ClubCrestBadge
@@ -276,23 +284,61 @@ fun AgentCareerTab(
 
         // Mega Club Transfer Brokerage
         item {
-            Text("تفاوض على نقل موكلك لنادٍ جديد (عمولة انتقال 10%)", style = MaterialTheme.typography.titleMedium, color = ChampionshipGold)
-        }
-        item {
-            val targets = listOf("ريال مدريد", "مانشستر سيتي", "برشلونة", "ليفربول", "بايرن ميونخ", "الأهلي المصري")
-                .filter { it != career.playerClub }
+            val fc27Leagues by Fc27Database.leagues.collectAsStateWithLifecycle()
+            val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
+            var selectedLeague by remember { mutableStateOf<String?>(null) }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                targets.chunked(2).forEach { pair ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { clubName ->
-                            val commission = (career.playerMarketValueEur * 0.12).toLong().coerceIn(2_000_000L, 25_000_000L)
-                            OutlinedButton(
-                                onClick = { onBrokerTransfer(clubName, commission) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                ClubCrestBadge(clubName = clubName, size = 20.dp)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(clubName, fontSize = 11.sp, color = TextPrimary, maxLines = 1)
+                Text("تفاوض على نقل موكلك لنادٍ جديد (عمولة انتقال 12%)", style = MaterialTheme.typography.titleMedium, color = ChampionshipGold)
+                if (fc27Leagues.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item {
+                            FilterChip(
+                                selected = selectedLeague == null,
+                                onClick = { selectedLeague = null },
+                                label = { Text("كبار العالم", fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ElectricCyan,
+                                    selectedLabelColor = StadiumMidnight
+                                )
+                            )
+                        }
+                        items(fc27Leagues.take(15), key = { "ag_lg_${it.id}" }) { lg ->
+                            FilterChip(
+                                selected = selectedLeague == lg.name,
+                                onClick = { selectedLeague = lg.name },
+                                label = { Text("${lg.badgeCode} • ${lg.titleAr}", fontSize = 11.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ElectricCyan,
+                                    selectedLabelColor = StadiumMidnight
+                                )
+                            )
+                        }
+                    }
+                }
+                val targets = remember(selectedLeague, career.playerClub, fc27Clubs) {
+                    val pool = if (selectedLeague != null) {
+                        Fc27Database.searchClubs(league = selectedLeague, limit = 12).map { it.name }
+                    } else if (fc27Clubs.isNotEmpty()) {
+                        fc27Clubs.take(12).map { it.name }
+                    } else {
+                        listOf("ريال مدريد", "مانشستر سيتي", "برشلونة", "ليفربول", "بايرن ميونخ", "الأهلي المصري")
+                    }
+                    pool.filter { !it.equals(career.playerClub, ignoreCase = true) }.take(8)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    targets.chunked(2).forEach { pair ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { clubName ->
+                                val commission = (career.playerMarketValueEur * 0.12).toLong().coerceIn(2_000_000L, 25_000_000L)
+                                OutlinedButton(
+                                    onClick = { onBrokerTransfer(clubName, commission) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    ClubCrestBadge(clubName = clubName, size = 20.dp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(clubName, fontSize = 11.sp, color = TextPrimary, maxLines = 1)
+                                }
                             }
                         }
                     }

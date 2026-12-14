@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -50,9 +52,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.CareerDilemma
 import com.example.data.CareerState
+import com.example.data.Fc27Database
 import com.example.data.PersonalityType
 import com.example.data.formatEuroValue
 import com.example.ui.components.PlayerPortraitAvatar
@@ -318,6 +322,7 @@ fun PlayerCareerTab(
 
         // Player Career Transfer Offers
         item {
+            val fc27Clubs by Fc27Database.clubs.collectAsStateWithLifecycle()
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = StadiumCard,
@@ -329,21 +334,31 @@ fun PlayerCareerTab(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("عروض الانتقال المتاحة لمسيرتك", style = MaterialTheme.typography.titleMedium, color = ElectricCyan)
-                    val offers = when {
-                        career.playerOvr >= 84 -> listOf("ريال مدريد", "مانشستر سيتي", "ليفربول")
-                        career.playerOvr >= 78 -> listOf("أرسنال", "إنتر ميلان", "بوروسيا دورتموند")
-                        else -> listOf("الأهلي", "نيس", "أياكس")
+                    Text("عروض الانتقال المتاحة لمسيرتك (FC 27)", style = MaterialTheme.typography.titleMedium, color = ElectricCyan)
+                    val offers = remember(career.playerOvr, career.playerClub, fc27Clubs) {
+                        if (fc27Clubs.isNotEmpty()) {
+                            val range = when {
+                                career.playerOvr >= 84 -> 82..95
+                                career.playerOvr >= 78 -> 77..84
+                                else -> 70..78
+                            }
+                            fc27Clubs.filter { it.ovr in range && !it.name.equals(career.playerClub, ignoreCase = true) }
+                                .take(6)
+                                .map { it.name }
+                                .ifEmpty { fc27Clubs.take(4).map { it.name } }
+                        } else {
+                            when {
+                                career.playerOvr >= 84 -> listOf("ريال مدريد", "مانشستر سيتي", "ليفربول")
+                                career.playerOvr >= 78 -> listOf("أرسنال", "إنتر ميلان", "بوروسيا دورتموند")
+                                else -> listOf("الأهلي", "نيس", "أياكس")
+                            }
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        offers.forEach { target ->
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(offers) { target ->
                             OutlinedButton(
                                 onClick = { onAcceptTransfer(target) },
-                                enabled = target != career.playerClub,
-                                modifier = Modifier.weight(1f)
+                                enabled = target != career.playerClub
                             ) {
                                 Text(target, fontSize = 11.sp, maxLines = 1)
                             }
@@ -358,6 +373,9 @@ fun PlayerCareerTab(
         var nameInput by remember { mutableStateOf(career.playerName) }
         var clubInput by remember { mutableStateOf(career.playerClub) }
         var posInput by remember { mutableStateOf(career.playerPosition) }
+        val matchingClubs = remember(clubInput) {
+            Fc27Database.searchClubs(query = clubInput, limit = 12)
+        }
         AlertDialog(
             onDismissRequest = { showEditDialog = false },
             containerColor = StadiumCard,
@@ -376,9 +394,20 @@ fun PlayerCareerTab(
                     OutlinedTextField(
                         value = clubInput,
                         onValueChange = { clubInput = it },
-                        label = { Text("النادي الحالي") },
+                        label = { Text("النادي الحالي (ابحث من 754 نادٍ)") },
                         singleLine = true
                     )
+                    if (matchingClubs.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(matchingClubs, key = { it.name }) { c ->
+                                FilterChip(
+                                    selected = clubInput.equals(c.name, ignoreCase = true),
+                                    onClick = { clubInput = c.name },
+                                    label = { Text("${c.name} (${c.ovr})", fontSize = 10.sp) }
+                                )
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("ST", "CAM", "LW", "CM", "CB").forEach { pos ->
                             FilterChip(

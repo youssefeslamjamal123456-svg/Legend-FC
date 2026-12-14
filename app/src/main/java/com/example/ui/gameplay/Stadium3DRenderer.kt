@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextMeasurer
@@ -11,6 +12,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.data.FootballCatalog
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ErrorCrimson
@@ -19,6 +21,7 @@ import com.example.ui.theme.PitchEmerald
 import com.example.ui.theme.PitchTurfDark
 import com.example.ui.theme.PitchTurfLight
 import com.example.ui.theme.StadiumMidnight
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -123,10 +126,9 @@ class Camera3D(
         fun pitchZ(ny: Float): Float = (ny - 0.5f) * PITCH_L
 
         fun fromMatchState(state: PlayableMatchState, width: Float, height: Float): Camera3D {
-            val bx = pitchX(state.ball.x)
-            val bz = pitchZ(state.ball.y)
+            val bx = pitchX(state.camFocusX)
+            val bz = pitchZ(state.camFocusY)
             return if (state.penalty.active) {
-                // Cinematic low 3D behind-the-taker penalty perspective
                 Camera3D(
                     eye = Vec3(0f, 3.2f, -31.5f),
                     lookAt = Vec3(0f, 1.35f, -52.5f),
@@ -135,20 +137,20 @@ class Camera3D(
                 )
             } else when (state.cameraMode) {
                 MatchCameraMode.PRO_3D -> Camera3D(
-                    eye = Vec3(bx * 0.45f, 15.5f, bz + 26.5f),
-                    lookAt = Vec3(bx * 0.70f, 0.8f, bz - 26f),
+                    eye = Vec3(bx * 0.48f, 14.8f, bz + 25.5f),
+                    lookAt = Vec3(bx * 0.72f, 0.8f, bz - 25f),
                     width = width,
                     height = height
                 )
                 MatchCameraMode.BROADCAST_3D -> Camera3D(
-                    eye = Vec3(bx * 0.35f - 20f, 23.5f, bz + 30f),
-                    lookAt = Vec3(bx * 0.65f, 0.5f, bz - 16f),
+                    eye = Vec3(bx * 0.35f - 21f, 23.0f, bz + 29f),
+                    lookAt = Vec3(bx * 0.65f, 0.5f, bz - 15f),
                     width = width,
                     height = height
                 )
                 MatchCameraMode.WIDE_3D -> Camera3D(
-                    eye = Vec3(0f, 34f, bz * 0.45f + 46f),
-                    lookAt = Vec3(0f, 0f, bz * 0.35f - 10f),
+                    eye = Vec3(0f, 33.5f, bz * 0.45f + 45f),
+                    lookAt = Vec3(0f, 0f, bz * 0.35f - 9f),
                     width = width,
                     height = height
                 )
@@ -166,13 +168,31 @@ private sealed interface DepthEntity {
 
 fun DrawScope.drawStadium3DMatch(
     state: PlayableMatchState,
-    textMeasurer: TextMeasurer
+    textMeasurer: TextMeasurer,
+    intendedPassIdx: Int? = null
 ) {
     val w = size.width
     val h = size.height
     if (w <= 10f || h <= 10f) return
 
     val cam = Camera3D.fromMatchState(state, w, h)
+
+    // Derive authentic Home & Away kit colors with high-contrast protection
+    val homeStyle = FootballCatalog.crestForClub(state.homeClub)
+    val awayStyle = FootballCatalog.crestForClub(state.awayClub)
+    val homeMain = Color(homeStyle.primaryHex)
+    val homeDark = Color(homeStyle.secondaryHex)
+    var awayMain = Color(awayStyle.primaryHex)
+    var awayDark = Color(awayStyle.secondaryHex)
+    val colorDist = abs(homeMain.red - awayMain.red) + abs(homeMain.green - awayMain.green) + abs(homeMain.blue - awayMain.blue)
+    if (colorDist < 0.55f) {
+        awayMain = awayDark
+        awayDark = Color(0xFF991B1B)
+        if (abs(homeMain.red - awayMain.red) + abs(homeMain.green - awayMain.green) + abs(homeMain.blue - awayMain.blue) < 0.45f) {
+            awayMain = ErrorCrimson
+            awayDark = Color(0xFF7F1D1D)
+        }
+    }
 
     // 1. Night Stadium Sky + Ambient Arena Glow
     drawRect(
@@ -181,7 +201,7 @@ fun DrawScope.drawStadium3DMatch(
         )
     )
 
-    // 2. Outer Stadium Apron (dark emerald-slate turf apron)
+    // 2. Outer Stadium Apron
     drawQuad3D(
         cam,
         listOf(
@@ -193,11 +213,11 @@ fun DrawScope.drawStadium3DMatch(
         Color(0xFF092218)
     )
 
-    // 3. 3D Stadium Stands & Floodlights (Background Architecture)
+    // 3. 3D Stadium Stands & Floodlights
     drawStadiumStandsAndFloodlights(cam)
 
-    // 4. 3D Mowed Grass Stripes (12 perspective bands along length)
-    val bandCount = 12
+    // 4. 3D Mowed Grass Stripes (14 perspective bands)
+    val bandCount = 14
     val zStart = -52.5f
     val bandLen = 105f / bandCount
     for (b in 0 until bandCount) {
@@ -221,19 +241,19 @@ fun DrawScope.drawStadium3DMatch(
     // 6. 3D Perimeter LED Advertising Boards
     drawLedBoards3D(cam)
 
-    // 7. Ground Shadows (drawn before players & ball so they stay flat on turf)
-    drawEntityShadows3D(cam, state)
+    // 7. Ground Shadows + Controlled Player Stamina Ring + Pass Target Ring
+    drawEntityShadows3D(cam, state, intendedPassIdx)
 
     // 8. Aiming / Pass Direction Guide for active player with ball
     if (state.ball.ownerTeam == 0 && state.controlledHomeIndex in state.players.indices) {
         val carrier = state.players[state.controlledHomeIndex]
         val cx = Camera3D.pitchX(carrier.x)
         val cz = Camera3D.pitchZ(carrier.y)
-        val dirEnd = Vec3(cx + carrier.facingX * 7.5f, 0.05f, cz + carrier.facingY * 7.5f)
-        drawLine3D(cam, Vec3(cx, 0.05f, cz), dirEnd, ChampionshipGold.copy(alpha = 0.55f), 4f)
+        val dirEnd = Vec3(cx + carrier.facingX * 7.2f, 0.05f, cz + carrier.facingY * 7.2f)
+        drawLine3D(cam, Vec3(cx, 0.05f, cz), dirEnd, ChampionshipGold.copy(alpha = 0.58f), 4f)
     }
 
-    // 9. Depth-Sort 3D Goals, 3D Players & 3D Ball (Painter's algorithm: far -> near)
+    // 9. Depth-Sort 3D Goals, 3D Players & 3D Ball
     val entities = mutableListOf<DepthEntity>()
     cam.toCameraSpace(Vec3(0f, 0f, -52.5f)).let { if (it.z > 0.5f) entities.add(DepthEntity.GoalEntity(true, it.z)) }
     cam.toCameraSpace(Vec3(0f, 0f, 52.5f)).let { if (it.z > 0.5f) entities.add(DepthEntity.GoalEntity(false, it.z)) }
@@ -261,6 +281,10 @@ fun DrawScope.drawStadium3DMatch(
                 cam = cam,
                 p = entity.player,
                 isControlled = entity.player.isHome && entity.index == state.controlledHomeIndex,
+                homeMain = homeMain,
+                homeDark = homeDark,
+                awayMain = awayMain,
+                awayDark = awayDark,
                 textMeasurer = textMeasurer
             )
             is DepthEntity.BallEntity -> drawBall3D(cam, entity.ball)
@@ -269,32 +293,27 @@ fun DrawScope.drawStadium3DMatch(
 }
 
 private fun DrawScope.drawStadiumStandsAndFloodlights(cam: Camera3D) {
-    // North Stand (behind Away Goal)
     drawQuad3D(
         cam,
         listOf(Vec3(-44f, 1.2f, -58f), Vec3(44f, 1.2f, -58f), Vec3(48f, 12.5f, -68f), Vec3(-48f, 12.5f, -68f)),
         Color(0xFF13203A)
     )
-    // Upper Roof Canopy
     drawQuad3D(
         cam,
         listOf(Vec3(-48f, 13.5f, -68f), Vec3(48f, 13.5f, -68f), Vec3(44f, 15.2f, -60f), Vec3(-44f, 15.2f, -60f)),
         Color(0xFF1E293B)
     )
-    // Left West Stand
     drawQuad3D(
         cam,
         listOf(Vec3(-39f, 1.2f, -58f), Vec3(-39f, 1.2f, 58f), Vec3(-48f, 12f, 62f), Vec3(-48f, 12f, -62f)),
         Color(0xFF101B33)
     )
-    // Right East Stand
     drawQuad3D(
         cam,
         listOf(Vec3(39f, 1.2f, 58f), Vec3(39f, 1.2f, -58f), Vec3(48f, 12f, -62f), Vec3(48f, 12f, 62f)),
         Color(0xFF101B33)
     )
 
-    // Animated Stadium Crowd dots on North & Side Stands
     val crowdColors = listOf(ElectricCyan, ChampionshipGold, PitchEmerald, Color.White, ErrorCrimson)
     for (row in 0..3) {
         val y = 2.6f + row * 2.2f
@@ -310,7 +329,6 @@ private fun DrawScope.drawStadiumStandsAndFloodlights(cam: Camera3D) {
         }
     }
 
-    // 4 Towering Stadium Floodlight Pylons + Volumetric Glow
     val towers = listOf(
         Vec3(-45f, 0f, -64f),
         Vec3(45f, 0f, -64f),
@@ -342,7 +360,6 @@ private fun DrawScope.drawStadiumStandsAndFloodlights(cam: Camera3D) {
 }
 
 private fun DrawScope.drawLedBoards3D(cam: Camera3D) {
-    // Far Goal-line LED Boards (split left and right of goal)
     drawQuad3D(
         cam,
         listOf(Vec3(-35f, 0f, -55.8f), Vec3(-9.5f, 0f, -55.8f), Vec3(-9.5f, 1.15f, -55.8f), Vec3(-35f, 1.15f, -55.8f)),
@@ -357,7 +374,6 @@ private fun DrawScope.drawLedBoards3D(cam: Camera3D) {
     )
     drawLine3D(cam, Vec3(9.5f, 1.15f, -55.8f), Vec3(35f, 1.15f, -55.8f), ChampionshipGold, 2.5f)
 
-    // Left & Right Touchline LED Boards
     drawQuad3D(
         cam,
         listOf(Vec3(-36.5f, 0f, -55f), Vec3(-36.5f, 0f, 55f), Vec3(-36.5f, 1.15f, 55f), Vec3(-36.5f, 1.15f, -55f)),
@@ -374,19 +390,16 @@ private fun DrawScope.drawLedBoards3D(cam: Camera3D) {
 }
 
 private fun DrawScope.drawPitchLines3D(cam: Camera3D) {
-    val lineColor = Color.White.copy(alpha = 0.65f)
+    val lineColor = Color.White.copy(alpha = 0.68f)
     val y = 0.02f
 
-    // Outer Touchlines & Goal Lines
     drawLine3D(cam, Vec3(-34f, y, -52.5f), Vec3(34f, y, -52.5f), lineColor, 3f)
     drawLine3D(cam, Vec3(34f, y, -52.5f), Vec3(34f, y, 52.5f), lineColor, 3f)
     drawLine3D(cam, Vec3(34f, y, 52.5f), Vec3(-34f, y, 52.5f), lineColor, 3f)
     drawLine3D(cam, Vec3(-34f, y, 52.5f), Vec3(-34f, y, -52.5f), lineColor, 3f)
 
-    // Halfway Line
     drawLine3D(cam, Vec3(-34f, y, 0f), Vec3(34f, y, 0f), lineColor, 2.8f)
 
-    // 3D Center Circle (32 segments)
     val segs = 32
     val radius = 9.15f
     for (s in 0 until segs) {
@@ -401,20 +414,16 @@ private fun DrawScope.drawPitchLines3D(cam: Camera3D) {
         )
     }
 
-    // Away Penalty Box (-52.5 to -36.0, width -20.16 to +20.16)
     drawLine3D(cam, Vec3(-20.16f, y, -52.5f), Vec3(-20.16f, y, -36f), lineColor, 2.8f)
     drawLine3D(cam, Vec3(-20.16f, y, -36f), Vec3(20.16f, y, -36f), lineColor, 2.8f)
     drawLine3D(cam, Vec3(20.16f, y, -36f), Vec3(20.16f, y, -52.5f), lineColor, 2.8f)
-    // Away 6-yard box
     drawLine3D(cam, Vec3(-9.16f, y, -52.5f), Vec3(-9.16f, y, -47f), lineColor, 2.4f)
     drawLine3D(cam, Vec3(-9.16f, y, -47f), Vec3(9.16f, y, -47f), lineColor, 2.4f)
     drawLine3D(cam, Vec3(9.16f, y, -47f), Vec3(9.16f, y, -52.5f), lineColor, 2.4f)
 
-    // Home Penalty Box (+36.0 to +52.5)
     drawLine3D(cam, Vec3(-20.16f, y, 52.5f), Vec3(-20.16f, y, 36f), lineColor, 2.8f)
     drawLine3D(cam, Vec3(-20.16f, y, 36f), Vec3(20.16f, y, 36f), lineColor, 2.8f)
     drawLine3D(cam, Vec3(20.16f, y, 36f), Vec3(20.16f, y, 52.5f), lineColor, 2.8f)
-    // Home 6-yard box
     drawLine3D(cam, Vec3(-9.16f, y, 52.5f), Vec3(-9.16f, y, 47f), lineColor, 2.4f)
     drawLine3D(cam, Vec3(-9.16f, y, 47f), Vec3(9.16f, y, 47f), lineColor, 2.4f)
     drawLine3D(cam, Vec3(9.16f, y, 47f), Vec3(9.16f, y, 52.5f), lineColor, 2.4f)
@@ -428,7 +437,6 @@ private fun DrawScope.drawGoal3D(cam: Camera3D, isAway: Boolean) {
     val postColor = Color(0xFFF8FAFC)
     val netColor = Color.White.copy(alpha = 0.28f)
 
-    // Translucent 3D Net Back & Side Planes
     drawQuad3D(
         cam,
         listOf(Vec3(-halfW, 0f, backZ), Vec3(halfW, 0f, backZ), Vec3(halfW, h, backZ), Vec3(-halfW, h, backZ)),
@@ -445,7 +453,6 @@ private fun DrawScope.drawGoal3D(cam: Camera3D, isAway: Boolean) {
         Color.White.copy(alpha = 0.06f)
     )
 
-    // Net Mesh Grid Lines
     for (i in 1..7) {
         val x = -halfW + (i / 8f) * (halfW * 2f)
         drawLine3D(cam, Vec3(x, 0f, backZ), Vec3(x, h, backZ), netColor, 1.4f)
@@ -458,22 +465,23 @@ private fun DrawScope.drawGoal3D(cam: Camera3D, isAway: Boolean) {
         drawLine3D(cam, Vec3(halfW, y, frontZ), Vec3(halfW, y, backZ), netColor, 1.4f)
     }
 
-    // Back Stanchions
     drawLine3D(cam, Vec3(-halfW, 0f, backZ), Vec3(-halfW, h, backZ), postColor.copy(alpha = 0.55f), 2.5f)
     drawLine3D(cam, Vec3(halfW, 0f, backZ), Vec3(halfW, h, backZ), postColor.copy(alpha = 0.55f), 2.5f)
     drawLine3D(cam, Vec3(-halfW, h, backZ), Vec3(halfW, h, backZ), postColor.copy(alpha = 0.55f), 2.5f)
     drawLine3D(cam, Vec3(-halfW, h, frontZ), Vec3(-halfW, h, backZ), postColor.copy(alpha = 0.7f), 2.8f)
     drawLine3D(cam, Vec3(halfW, h, frontZ), Vec3(halfW, h, backZ), postColor.copy(alpha = 0.7f), 2.8f)
 
-    // Main Front Goalposts & Crossbar
     val postWidth = if (isAway) 5.5f else 6.5f
     drawLine3D(cam, Vec3(-halfW, 0f, frontZ), Vec3(-halfW, h, frontZ), postColor, postWidth)
     drawLine3D(cam, Vec3(halfW, 0f, frontZ), Vec3(halfW, h, frontZ), postColor, postWidth)
     drawLine3D(cam, Vec3(-halfW, h, frontZ), Vec3(halfW, h, frontZ), postColor, postWidth)
 }
 
-private fun DrawScope.drawEntityShadows3D(cam: Camera3D, state: PlayableMatchState) {
-    // Player turf shadows + active selection ring
+private fun DrawScope.drawEntityShadows3D(
+    cam: Camera3D,
+    state: PlayableMatchState,
+    intendedPassIdx: Int?
+) {
     state.players.forEachIndexed { idx, p ->
         val px = Camera3D.pitchX(p.x)
         val pz = Camera3D.pitchZ(p.y)
@@ -488,24 +496,38 @@ private fun DrawScope.drawEntityShadows3D(cam: Camera3D, state: PlayableMatchSta
         )
 
         if (p.isHome && idx == state.controlledHomeIndex) {
-            val haloRx = rx * 1.65f
-            val haloRy = ry * 1.65f
+            val haloRx = rx * 1.72f
+            val haloRy = ry * 1.72f
             drawOval(
                 color = ChampionshipGold.copy(alpha = 0.22f),
                 topLeft = Offset(groundPt.sx - haloRx, groundPt.sy - haloRy),
                 size = androidx.compose.ui.geometry.Size(haloRx * 2f, haloRy * 2f)
             )
-            drawOval(
-                color = ChampionshipGold,
+            // Stamina arc around active player's gold ring!
+            drawArc(
+                color = if (p.stamina > 0.35f) PitchEmerald else ErrorCrimson,
+                startAngle = -90f,
+                sweepAngle = 360f * p.stamina.coerceIn(0f, 1f),
+                useCenter = false,
                 topLeft = Offset(groundPt.sx - haloRx, groundPt.sy - haloRy),
                 size = androidx.compose.ui.geometry.Size(haloRx * 2f, haloRy * 2f),
-                style = Stroke(width = 2.6f)
+                style = Stroke(width = 3.2f, cap = StrokeCap.Round)
+            )
+        } else if (intendedPassIdx != null && idx == intendedPassIdx) {
+            // Pass target receiver indicator ring
+            val targetRx = rx * 1.50f
+            val targetRy = ry * 1.50f
+            drawOval(
+                color = ElectricCyan.copy(alpha = 0.72f),
+                topLeft = Offset(groundPt.sx - targetRx, groundPt.sy - targetRy),
+                size = androidx.compose.ui.geometry.Size(targetRx * 2f, targetRy * 2f),
+                style = Stroke(width = 2.2f)
             )
         }
 
         if (p.skillTimer > 0f) {
-            val skillRx = rx * 1.85f
-            val skillRy = ry * 1.85f
+            val skillRx = rx * 1.90f
+            val skillRy = ry * 1.90f
             drawOval(
                 color = MaverickFlame,
                 topLeft = Offset(groundPt.sx - skillRx, groundPt.sy - skillRy),
@@ -515,7 +537,6 @@ private fun DrawScope.drawEntityShadows3D(cam: Camera3D, state: PlayableMatchSta
         }
     }
 
-    // Ball ground shadow (scales down slightly as ball rises into air!)
     val bx = Camera3D.pitchX(state.ball.x)
     val bz = Camera3D.pitchZ(state.ball.y)
     val bShadow = cam.project(Vec3(bx, 0.02f, bz))
@@ -534,23 +555,27 @@ private fun DrawScope.drawPlayer3D(
     cam: Camera3D,
     p: PitchPlayer,
     isControlled: Boolean,
+    homeMain: Color,
+    homeDark: Color,
+    awayMain: Color,
+    awayDark: Color,
     textMeasurer: TextMeasurer
 ) {
     val wx = Camera3D.pitchX(p.x)
     val wz = Camera3D.pitchZ(p.y)
+    val diveShift = if (p.isGk && p.diveTimer > 0f) p.diveDir * 0.85f * (p.diveTimer / 0.65f) else 0f
 
     val footCenter = cam.project(Vec3(wx, 0.02f, wz)) ?: return
-    val hipPt = cam.project(Vec3(wx, 0.85f, wz)) ?: return
-    val shoulderPt = cam.project(Vec3(wx, 1.48f, wz)) ?: return
-    val headPt = cam.project(Vec3(wx, 1.76f, wz)) ?: return
+    val hipPt = cam.project(Vec3(wx + diveShift * 0.35f, if (p.diveTimer > 0f) 0.65f else 0.85f, wz)) ?: return
+    val shoulderPt = cam.project(Vec3(wx + diveShift * 0.72f, if (p.diveTimer > 0f) 1.05f else 1.48f, wz)) ?: return
+    val headPt = cam.project(Vec3(wx + diveShift, if (p.diveTimer > 0f) 1.25f else 1.76f, wz)) ?: return
 
     val pxHeight = (footCenter.sy - headPt.sy).coerceIn(14f, 130f)
     val torsoW = (pxHeight * 0.34f).coerceIn(6f, 44f)
     val headR = (pxHeight * 0.13f).coerceIn(3f, 17f)
 
-    // Running leg animation offset in 3D space!
-    val speedFactor = hypot(p.vx, p.vy).coerceIn(0f, 0.4f) / 0.4f
-    val stride = sin(p.stridePhase) * 0.32f * speedFactor
+    val speedFactor = hypot(p.vx, p.vy).coerceIn(0f, 0.38f) / 0.38f
+    val stride = sin(p.stridePhase) * 0.34f * speedFactor
     val leftFootWorld = Vec3(wx - 0.16f, 0.04f + kotlin.math.max(0f, stride) * 0.3f, wz + stride)
     val rightFootWorld = Vec3(wx + 0.16f, 0.04f + kotlin.math.max(0f, -stride) * 0.3f, wz - stride)
     val lfPt = cam.project(leftFootWorld) ?: footCenter
@@ -559,20 +584,30 @@ private fun DrawScope.drawPlayer3D(
     val jerseyMain = when {
         p.isGk && p.isHome -> ChampionshipGold
         p.isGk && !p.isHome -> Color(0xFFFB923C)
-        p.isHome -> ElectricCyan
-        else -> ErrorCrimson
+        p.isHome -> homeMain
+        else -> awayMain
     }
     val jerseyDark = when {
         p.isGk && p.isHome -> Color(0xFFB45309)
         p.isGk && !p.isHome -> Color(0xFFC2410C)
-        p.isHome -> Color(0xFF0284C7)
-        else -> Color(0xFF991B1B)
+        p.isHome -> homeDark
+        else -> awayDark
     }
     val shortsColor = if (p.isHome) Color(0xFF0F172A) else Color(0xFFF8FAFC)
     val skinColor = Color(0xFFE5B890)
     val legStroke = (torsoW * 0.28f).coerceIn(2f, 10f)
+    val armStroke = (torsoW * 0.20f).coerceIn(1.5f, 7f)
 
-    // Legs (with animated stride + boots)
+    // Animated Arms (outstretched when GK diving!)
+    val armSwing = sin(p.stridePhase) * torsoW * 0.32f * speedFactor
+    if (p.isGk && p.diveTimer > 0f) {
+        drawLine(jerseyMain, Offset(shoulderPt.sx, shoulderPt.sy), Offset(headPt.sx + p.diveDir * torsoW * 0.9f, headPt.sy - headR), strokeWidth = armStroke, cap = StrokeCap.Round)
+    } else {
+        drawLine(skinColor, Offset(shoulderPt.sx - torsoW * 0.45f, shoulderPt.sy + 2f), Offset(shoulderPt.sx - torsoW * 0.62f, hipPt.sy - armSwing), strokeWidth = armStroke, cap = StrokeCap.Round)
+        drawLine(skinColor, Offset(shoulderPt.sx + torsoW * 0.45f, shoulderPt.sy + 2f), Offset(shoulderPt.sx + torsoW * 0.62f, hipPt.sy + armSwing), strokeWidth = armStroke, cap = StrokeCap.Round)
+    }
+
+    // Legs + Boots
     drawLine(skinColor, Offset(hipPt.sx - torsoW * 0.22f, hipPt.sy), Offset(lfPt.sx, lfPt.sy), strokeWidth = legStroke)
     drawLine(skinColor, Offset(hipPt.sx + torsoW * 0.22f, hipPt.sy), Offset(rfPt.sx, rfPt.sy), strokeWidth = legStroke)
     drawCircle(Color(0xFF0B0F1A), radius = (legStroke * 0.65f).coerceAtLeast(2f), center = Offset(lfPt.sx, lfPt.sy))
@@ -585,7 +620,7 @@ private fun DrawScope.drawPlayer3D(
         size = androidx.compose.ui.geometry.Size(torsoW * 0.88f, pxHeight * 0.16f)
     )
 
-    // 3D Shaded Torso / Jersey
+    // Jersey
     val torsoTop = shoulderPt.sy
     val torsoBot = hipPt.sy - pxHeight * 0.05f
     drawRoundRect(
@@ -595,12 +630,12 @@ private fun DrawScope.drawPlayer3D(
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(torsoW * 0.25f, torsoW * 0.25f)
     )
 
-    // Jersey Number when close enough to read cleanly
     if (pxHeight >= 28f) {
+        val textLum = jerseyMain.red * 0.3f + jerseyMain.green * 0.6f + jerseyMain.blue * 0.1f
         val numText = textMeasurer.measure(
             text = p.number.toString(),
             style = TextStyle(
-                color = if (p.isHome && !p.isGk) StadiumMidnight else Color.White,
+                color = if (textLum > 0.65f) StadiumMidnight else Color.White,
                 fontSize = (pxHeight * 0.17f).coerceIn(7f, 16f).sp,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -614,7 +649,7 @@ private fun DrawScope.drawPlayer3D(
         )
     }
 
-    // 3D Head & Hair
+    // Head & Hair
     drawCircle(
         color = skinColor,
         radius = headR,
@@ -629,7 +664,6 @@ private fun DrawScope.drawPlayer3D(
         size = androidx.compose.ui.geometry.Size(headR * 2f, headR * 1.5f)
     )
 
-    // Overhead Active Player Marker & Name Badge
     if (isControlled) {
         val markerY = headPt.sy - headR - 10f
         val tri = Path().apply {
@@ -662,7 +696,25 @@ private fun DrawScope.drawBall3D(cam: Camera3D, ball: PitchBall) {
     val pt = cam.project(world) ?: return
     val radius = (0.34f * pt.scale).coerceIn(5.5f, 20f)
 
-    // 3D Lit Football Sphere
+    // Subtle motion trail on high-speed shots/passes
+    val spd = hypot(ball.vx, ball.vy)
+    if (ball.ownerTeam < 0 && spd > 0.50f) {
+        val prevWorld = Vec3(
+            Camera3D.pitchX(ball.x - ball.vx * 0.04f),
+            (0.25f + ball.z - ball.vz * 0.03f).coerceAtLeast(0.18f),
+            Camera3D.pitchZ(ball.y - ball.vy * 0.04f)
+        )
+        cam.project(prevWorld)?.let { prevPt ->
+            drawLine(
+                color = ElectricCyan.copy(alpha = 0.42f),
+                start = Offset(prevPt.sx, prevPt.sy),
+                end = Offset(pt.sx, pt.sy),
+                strokeWidth = radius * 1.15f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(Color.White, Color(0xFFE2E8F0), Color(0xFF64748B)),

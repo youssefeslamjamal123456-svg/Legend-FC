@@ -6,7 +6,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -28,8 +29,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Forward
+import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Videocam
@@ -54,12 +59,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -80,10 +87,63 @@ import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
+enum class ControllerLayoutMode(val titleAr: String) {
+    CLASSIC_ARC("قوس احترافي"),
+    COMPACT_DIAMOND("ماسي مدمج"),
+    LEFTY_MIRROR("معكوس (يسار)")
+}
+
+private data class ButtonSpot(val x: Dp, val y: Dp, val size: Dp)
+
+private data class PadGeometry(
+    val padWidth: Dp,
+    val padHeight: Dp,
+    val joySize: Dp,
+    val shoot: ButtonSpot,
+    val pass: ButtonSpot,
+    val through: ButtonSpot,
+    val sprint: ButtonSpot,
+    val skill: ButtonSpot
+)
+
+private fun geometryFor(mode: ControllerLayoutMode): PadGeometry = when (mode) {
+    ControllerLayoutMode.CLASSIC_ARC -> PadGeometry(
+        padWidth = 228.dp,
+        padHeight = 166.dp,
+        joySize = 128.dp,
+        shoot = ButtonSpot(x = 148.dp, y = 84.dp, size = 72.dp),
+        pass = ButtonSpot(x = 76.dp, y = 98.dp, size = 60.dp),
+        through = ButtonSpot(x = 84.dp, y = 30.dp, size = 54.dp),
+        sprint = ButtonSpot(x = 156.dp, y = 16.dp, size = 54.dp),
+        skill = ButtonSpot(x = 12.dp, y = 96.dp, size = 50.dp)
+    )
+    ControllerLayoutMode.COMPACT_DIAMOND -> PadGeometry(
+        padWidth = 198.dp,
+        padHeight = 154.dp,
+        joySize = 116.dp,
+        shoot = ButtonSpot(x = 126.dp, y = 78.dp, size = 66.dp),
+        pass = ButtonSpot(x = 62.dp, y = 88.dp, size = 56.dp),
+        through = ButtonSpot(x = 68.dp, y = 26.dp, size = 50.dp),
+        sprint = ButtonSpot(x = 132.dp, y = 14.dp, size = 50.dp),
+        skill = ButtonSpot(x = 6.dp, y = 62.dp, size = 48.dp)
+    )
+    ControllerLayoutMode.LEFTY_MIRROR -> PadGeometry(
+        padWidth = 228.dp,
+        padHeight = 166.dp,
+        joySize = 128.dp,
+        // Mirrored ergonomic arc for Left-Hand Action / Right-Hand Joystick
+        shoot = ButtonSpot(x = 8.dp, y = 84.dp, size = 72.dp),
+        pass = ButtonSpot(x = 92.dp, y = 98.dp, size = 60.dp),
+        through = ButtonSpot(x = 90.dp, y = 30.dp, size = 54.dp),
+        sprint = ButtonSpot(x = 18.dp, y = 16.dp, size = 54.dp),
+        skill = ButtonSpot(x = 166.dp, y = 96.dp, size = 50.dp)
+    )
+}
+
 @Composable
 fun PlayableMatchOverlay(
     match: PlayableMatchState,
-    onJoystickInput: (Float, Float, Boolean) -> Unit,
+    onJoystickInput: (Float, Float, Boolean, Boolean) -> Unit,
     onPass: (Boolean) -> Unit,
     onShoot: (Float, Float) -> Unit,
     onSkill: () -> Unit,
@@ -97,17 +157,25 @@ fun PlayableMatchOverlay(
     val textMeasurer = rememberTextMeasurer()
     var joyX by remember { mutableFloatStateOf(0f) }
     var joyY by remember { mutableFloatStateOf(0f) }
-    var sprinting by remember { mutableStateOf(false) }
+    var sprintHeld by remember { mutableStateOf(false) }
+    var sprintLocked by remember { mutableStateOf(false) }
+    var pressingHeld by remember { mutableStateOf(false) }
+    var layoutMode by remember { mutableStateOf(ControllerLayoutMode.CLASSIC_ARC) }
 
     var chargingShot by remember { mutableStateOf(false) }
     var shotPower by remember { mutableFloatStateOf(0f) }
 
-    // Forward joystick state smoothly every frame while active
-    LaunchedEffect(joyX, joyY, sprinting) {
-        onJoystickInput(joyX, joyY, sprinting)
+    val activeSprint = sprintHeld || sprintLocked
+    val intendedPassIdx = remember(match.ball, match.players, joyX, joyY) {
+        PlayableMatchEngine.intendedPassTarget(match, joyX, joyY)
     }
 
-    // Charge shot power bar while user holds the SHOOT button
+    // Forward joystick, sprint, and active-press states smoothly to the engine
+    LaunchedEffect(joyX, joyY, activeSprint, pressingHeld) {
+        onJoystickInput(joyX, joyY, activeSprint, pressingHeld)
+    }
+
+    // Charge shot power bar while user holds SHOOT
     LaunchedEffect(chargingShot) {
         if (chargingShot) {
             shotPower = 0.25f
@@ -132,10 +200,14 @@ fun PlayableMatchOverlay(
         ) {
             // Full-bleed 3D Interactive Football Stadium Viewport
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawStadium3DMatch(state = match, textMeasurer = textMeasurer)
+                drawStadium3DMatch(
+                    state = match,
+                    textMeasurer = textMeasurer,
+                    intendedPassIdx = intendedPassIdx
+                )
             }
 
-            // Top Compact Broadcast Bar + Inline Stance Chips + Commentary
+            // Top Compact Broadcast Bar + Inline Stance + Camera & Controller Layout Switchers
             Column(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -155,9 +227,9 @@ fun PlayableMatchOverlay(
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1.2f)) {
+                        Column(modifier = Modifier.weight(1.1f)) {
                             Text(
                                 text = match.titleAr,
                                 fontSize = 10.sp,
@@ -198,7 +270,7 @@ fun PlayableMatchOverlay(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (selected) StadiumMidnight else TextSecondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -206,23 +278,56 @@ fun PlayableMatchOverlay(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(PitchEmerald.copy(alpha = 0.2f))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 7.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = if (match.finished) "FT" else "${match.displayMinute}'",
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.sp,
                                     color = PitchEmerald
                                 )
                             }
 
+                            // Controller Button Arrangement Switcher
+                            Surface(
+                                onClick = {
+                                    val modes = ControllerLayoutMode.entries
+                                    layoutMode = modes[(layoutMode.ordinal + 1) % modes.size]
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                color = ChampionshipGold.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .border(1.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                    .testTag("btn_controller_layout")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Gamepad,
+                                        contentDescription = "تبديل أماكن الأزرار",
+                                        tint = ChampionshipGold,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = layoutMode.titleAr,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ChampionshipGold
+                                    )
+                                }
+                            }
+
+                            // 3D Camera Switcher
                             Surface(
                                 onClick = onCycleCamera,
                                 shape = RoundedCornerShape(8.dp),
@@ -240,32 +345,32 @@ fun PlayableMatchOverlay(
                                         imageVector = Icons.Filled.Videocam,
                                         contentDescription = "تبديل الكاميرا 3D",
                                         tint = ElectricCyan,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                     Text(
                                         text = match.cameraMode.titleAr,
-                                        fontSize = 10.sp,
+                                        fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = ElectricCyan
                                     )
                                 }
                             }
 
-                            IconButton(onClick = onTogglePause, modifier = Modifier.size(30.dp)) {
+                            IconButton(onClick = onTogglePause, modifier = Modifier.size(28.dp)) {
                                 Icon(
                                     imageVector = if (match.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                                     contentDescription = "إيقاف مؤقت",
                                     tint = TextPrimary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
                             if (match.finished || match.paused) {
-                                IconButton(onClick = onCloseMatch, modifier = Modifier.size(30.dp)) {
+                                IconButton(onClick = onCloseMatch, modifier = Modifier.size(28.dp)) {
                                     Icon(
                                         Icons.Filled.Close,
                                         contentDescription = "خروج",
                                         tint = ErrorCrimson,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(17.dp)
                                     )
                                 }
                             }
@@ -292,21 +397,22 @@ fun PlayableMatchOverlay(
                 }
             }
 
-            // Compact Bottom-Center Tactical Mini-Radar (FIFA Console HUD placement)
+            // Compact Bottom-Center Tactical Mini-Radar (11v11 dots)
             if (!match.finished && !match.penalty.active) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 10.dp)
-                        .size(width = 58.dp, height = 80.dp)
+                        .size(width = 56.dp, height = 74.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(StadiumMidnight.copy(alpha = 0.72f))
+                        .background(StadiumMidnight.copy(alpha = 0.74f))
                         .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val rw = size.width
                         val rh = size.height
-                        drawLine(Color.White.copy(alpha = 0.3f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), 1.5f)
+                        drawLine(Color.White.copy(alpha = 0.28f), Offset(0f, rh / 2f), Offset(rw, rh / 2f), 1.5f)
+                        drawCircle(Color.White.copy(alpha = 0.2f), radius = rw * 0.16f, center = Offset(rw / 2f, rh / 2f))
                         match.players.forEachIndexed { idx, p ->
                             val c = when {
                                 p.isHome && idx == match.controlledHomeIndex -> ChampionshipGold
@@ -315,7 +421,7 @@ fun PlayableMatchOverlay(
                             }
                             drawCircle(
                                 c,
-                                radius = if (idx == match.controlledHomeIndex) 4f else 2.8f,
+                                radius = if (idx == match.controlledHomeIndex) 3.8f else 2.4f,
                                 center = Offset(p.x * rw, p.y * rh)
                             )
                         }
@@ -328,11 +434,11 @@ fun PlayableMatchOverlay(
             if (chargingShot) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = StadiumMidnight.copy(alpha = 0.85f),
+                    color = StadiumMidnight.copy(alpha = 0.88f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 98.dp)
-                        .widthIn(max = 260.dp)
+                        .padding(bottom = 92.dp)
+                        .widthIn(max = 250.dp)
                         .fillMaxWidth()
                         .border(1.dp, StadiumBorder, RoundedCornerShape(10.dp))
                 ) {
@@ -342,11 +448,11 @@ fun PlayableMatchOverlay(
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
-                            color = if (shotPower > 0.92f) ErrorCrimson else PitchEmerald
+                            color = if (shotPower > 0.93f) ErrorCrimson else if (shotPower > 0.56f) ChampionshipGold else PitchEmerald
                         )
                         LinearProgressIndicator(
                             progress = { shotPower },
-                            color = if (shotPower > 0.92f) ErrorCrimson else if (shotPower > 0.55f) ChampionshipGold else PitchEmerald,
+                            color = if (shotPower > 0.93f) ErrorCrimson else if (shotPower > 0.56f) ChampionshipGold else PitchEmerald,
                             trackColor = StadiumCardElevated,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -357,202 +463,294 @@ fun PlayableMatchOverlay(
                 }
             }
 
-            // Overlaid Dual-Thumb Landscape Controls
+            // Ergonomic Console Thumb-Arc Controls + Responsive Touch Joystick
             if (!match.finished && !match.penalty.active) {
                 val homeHasBall = match.ball.ownerTeam == 0
+                val geom = geometryFor(layoutMode)
+                val isLefty = layoutMode == ControllerLayoutMode.LEFTY_MIRROR
 
-                // Bottom-Left Translucent Virtual Analog Joystick
+                // 1) Responsive Virtual Analog Joystick (Instant Touch Down + Continuous Drag)
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 18.dp, bottom = 12.dp)
-                        .size(110.dp)
+                        .align(if (isLefty) Alignment.BottomEnd else Alignment.BottomStart)
+                        .padding(
+                            start = if (isLefty) 0.dp else 18.dp,
+                            end = if (isLefty) 18.dp else 0.dp,
+                            bottom = 14.dp
+                        )
+                        .size(geom.joySize)
                         .clip(CircleShape)
-                        .background(StadiumCard.copy(alpha = 0.62f))
-                        .border(2.dp, ElectricCyan.copy(alpha = 0.5f), CircleShape)
-                        .pointerInput(Unit) {
-                            detectDragGestures(
-                                onDragEnd = { joyX = 0f; joyY = 0f },
-                                onDragCancel = { joyX = 0f; joyY = 0f }
-                            ) { change, dragAmount ->
-                                change.consume()
-                                val maxR = size.width / 2f
-                                val rawX = joyX * maxR + dragAmount.x
-                                val rawY = joyY * maxR + dragAmount.y
-                                val dist = hypot(rawX, rawY).coerceAtLeast(1f)
-                                val clamped = dist.coerceAtMost(maxR)
-                                joyX = (rawX / dist) * (clamped / maxR)
-                                joyY = (rawY / dist) * (clamped / maxR)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    StadiumCard.copy(alpha = 0.55f),
+                                    StadiumMidnight.copy(alpha = 0.72f)
+                                )
+                            )
+                        )
+                        .border(
+                            width = if (activeSprint) 2.5.dp else 1.8.dp,
+                            color = if (activeSprint) ChampionshipGold.copy(alpha = 0.85f) else ElectricCyan.copy(alpha = 0.55f),
+                            shape = CircleShape
+                        )
+                        .pointerInput(geom.joySize) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                val center = Offset(size.width / 2f, size.height / 2f)
+                                val maxR = (size.width * 0.42f).coerceAtLeast(1f)
+
+                                fun updateFromPos(pos: Offset) {
+                                    val dx = pos.x - center.x
+                                    val dy = pos.y - center.y
+                                    val dist = hypot(dx, dy)
+                                    if (dist < 4f) {
+                                        joyX = 0f
+                                        joyY = 0f
+                                    } else {
+                                        val clamped = dist.coerceAtMost(maxR)
+                                        joyX = (dx / dist) * (clamped / maxR)
+                                        joyY = (dy / dist) * (clamped / maxR)
+                                    }
+                                }
+
+                                updateFromPos(down.position)
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val activeChange = event.changes.firstOrNull { it.id == down.id }
+                                        ?: event.changes.firstOrNull()
+                                    if (activeChange == null || !activeChange.pressed) {
+                                        break
+                                    }
+                                    activeChange.consume()
+                                    updateFromPos(activeChange.position)
+                                }
+                                joyX = 0f
+                                joyY = 0f
                             }
-                        },
+                        }
+                        .testTag("virtual_joystick"),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
+                        val radius = size.minDimension * 0.46f
+                        // Inner guide cross & sprint ring
+                        drawCircle(
+                            color = (if (activeSprint) ChampionshipGold else ElectricCyan).copy(alpha = 0.16f),
+                            radius = radius * 0.62f,
+                            center = Offset(cx, cy),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+                        )
                         val knobX = cx + joyX * (size.width * 0.34f)
                         val knobY = cy + joyY * (size.height * 0.34f)
+                        val accent = if (activeSprint) ChampionshipGold else ElectricCyan
                         drawCircle(
-                            color = ElectricCyan.copy(alpha = 0.25f),
-                            radius = 28f,
+                            color = accent.copy(alpha = 0.28f),
+                            radius = 34f,
                             center = Offset(knobX, knobY)
                         )
                         drawCircle(
-                            color = ElectricCyan.copy(alpha = 0.9f),
-                            radius = 19f,
+                            color = accent.copy(alpha = 0.94f),
+                            radius = 22f,
+                            center = Offset(knobX, knobY)
+                        )
+                        drawCircle(
+                            color = StadiumMidnight,
+                            radius = 7f,
                             center = Offset(knobX, knobY)
                         )
                     }
                 }
 
-                // Bottom-Right Translucent FIFA Action Pad
-                Column(
+                // 2) Circular Console Thumb-Arc Action Pad (5 rearranged ergonomic buttons)
+                Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 18.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.End
+                        .align(if (isLefty) Alignment.BottomStart else Alignment.BottomEnd)
+                        .padding(
+                            start = if (isLefty) 14.dp else 0.dp,
+                            end = if (isLefty) 0.dp else 14.dp,
+                            bottom = 12.dp
+                        )
+                        .size(width = geom.padWidth, height = geom.padHeight)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (homeHasBall) {
-                            Surface(
-                                onClick = onSkill,
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaverickFlame.copy(alpha = 0.34f),
-                                modifier = Modifier
-                                    .size(width = 88.dp, height = 46.dp)
-                                    .border(1.5.dp, MaverickFlame, RoundedCornerShape(14.dp))
-                                    .testTag("btn_skill")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(Icons.Filled.Bolt, contentDescription = "مهارة", tint = MaverickFlame, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("مهارة", fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 12.sp)
-                                }
+                    // A) PRIMARY SHOOT (Attack) / SLIDE TACKLE (Defense)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = geom.shoot.x, y = geom.shoot.y)
+                            .size(geom.shoot.size)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    if (homeHasBall) {
+                                        listOf(Color(0xFF00E676), PitchEmerald)
+                                    } else {
+                                        listOf(ErrorCrimson.copy(alpha = 0.95f), Color(0xFFB71C1C))
+                                    }
+                                )
+                            )
+                            .border(2.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                            .pointerInput(homeHasBall) {
+                                detectTapGestures(
+                                    onPress = {
+                                        if (homeHasBall) {
+                                            chargingShot = true
+                                            tryAwaitRelease()
+                                            val finalPower = shotPower.coerceAtLeast(0.42f)
+                                            chargingShot = false
+                                            onShoot(finalPower, joyX)
+                                        } else {
+                                            onTackleOrSwitch(false)
+                                        }
+                                    }
+                                )
                             }
-                        } else {
-                            Surface(
-                                onClick = { onTackleOrSwitch(true) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = ElectricCyan.copy(alpha = 0.28f),
-                                modifier = Modifier
-                                    .size(width = 88.dp, height = 46.dp)
-                                    .border(1.5.dp, ElectricCyan, RoundedCornerShape(14.dp))
-                                    .testTag("btn_switch")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Icon(Icons.Filled.SwapHoriz, contentDescription = "تبديل", tint = ElectricCyan, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text("تبديل", fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 12.sp)
-                                }
-                            }
-                        }
-
-                        if (homeHasBall) {
-                            Surface(
-                                onClick = { onPass(true) },
-                                shape = RoundedCornerShape(14.dp),
-                                color = ChampionshipGold.copy(alpha = 0.28f),
-                                modifier = Modifier
-                                    .size(width = 88.dp, height = 46.dp)
-                                    .border(1.5.dp, ChampionshipGold, RoundedCornerShape(14.dp))
-                                    .testTag("btn_through")
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text("بينية", fontWeight = FontWeight.Bold, color = ChampionshipGold, fontSize = 12.sp)
-                                }
-                            }
-                        } else {
-                            Surface(
-                                onClick = { sprinting = !sprinting },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (sprinting) ChampionshipGold else StadiumCard.copy(alpha = 0.78f),
-                                modifier = Modifier
-                                    .size(width = 88.dp, height = 46.dp)
-                                    .border(1.5.dp, ChampionshipGold, RoundedCornerShape(14.dp))
-                            ) {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = if (sprinting) "سرعة ON" else "سبرينت",
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (sprinting) StadiumMidnight else ChampionshipGold,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
+                            .testTag("btn_shoot"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = if (homeHasBall) Icons.Filled.SportsSoccer else Icons.Filled.Shield,
+                                contentDescription = if (homeHasBall) "تسديد" else "افتكاك",
+                                tint = if (homeHasBall) StadiumMidnight else Color.White,
+                                modifier = Modifier.size(21.dp)
+                            )
+                            Text(
+                                text = if (homeHasBall) "تسديد" else "افتكاك",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (homeHasBall) StadiumMidnight else Color.White,
+                                fontSize = 12.sp
+                            )
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            onClick = {
-                                if (homeHasBall) onPass(false) else onTackleOrSwitch(false)
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = ElectricCyan.copy(alpha = 0.92f),
-                            modifier = Modifier
-                                .size(width = 88.dp, height = 50.dp)
-                                .testTag("btn_pass_tackle")
-                        ) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (homeHasBall) "تمرير" else "افتكاك",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = StadiumMidnight,
-                                    fontSize = 14.sp
-                                )
-                            }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .size(width = 88.dp, height = 50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(PitchEmerald, Color(0xFF00C853))
-                                    )
-                                )
-                                .pointerInput(homeHasBall) {
-                                    detectTapGestures(
-                                        onPress = {
-                                            if (homeHasBall) {
-                                                chargingShot = true
-                                                tryAwaitRelease()
-                                                val finalPower = shotPower.coerceAtLeast(0.45f)
-                                                chargingShot = false
-                                                onShoot(finalPower, joyX)
-                                            } else {
+                    // B) PASS (Attack) / PRESS & CONTAIN (Defense: hold to press, tap to lunge)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = geom.pass.x, y = geom.pass.y)
+                            .size(geom.pass.size)
+                            .clip(CircleShape)
+                            .background(
+                                if (homeHasBall) {
+                                    ElectricCyan.copy(alpha = 0.92f)
+                                } else if (pressingHeld) {
+                                    ChampionshipGold
+                                } else {
+                                    ElectricCyan.copy(alpha = 0.34f)
+                                }
+                            )
+                            .border(
+                                2.dp,
+                                if (!homeHasBall && pressingHeld) ChampionshipGold else ElectricCyan,
+                                CircleShape
+                            )
+                            .pointerInput(homeHasBall) {
+                                detectTapGestures(
+                                    onPress = {
+                                        if (homeHasBall) {
+                                            tryAwaitRelease()
+                                            onPass(false)
+                                        } else {
+                                            val t0 = System.currentTimeMillis()
+                                            pressingHeld = true
+                                            val released = tryAwaitRelease()
+                                            pressingHeld = false
+                                            if (released && System.currentTimeMillis() - t0 < 230L) {
                                                 onTackleOrSwitch(false)
                                             }
                                         }
-                                    )
-                                }
-                                .testTag("btn_shoot"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Filled.SportsSoccer, contentDescription = "تسديد", tint = StadiumMidnight, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = if (homeHasBall) "تسديد" else "ضغط",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = StadiumMidnight,
-                                    fontSize = 14.sp
+                                    }
                                 )
                             }
+                            .testTag("btn_pass_tackle"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = if (homeHasBall) Icons.Filled.Forward else Icons.Filled.DirectionsRun,
+                                contentDescription = if (homeHasBall) "تمرير" else "ضغط",
+                                tint = if (homeHasBall || pressingHeld) StadiumMidnight else TextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (homeHasBall) "تمرير" else "ضغط",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (homeHasBall || pressingHeld) StadiumMidnight else TextPrimary,
+                                fontSize = 11.sp
+                            )
                         }
                     }
+
+                    // C) THROUGH BALL (Attack) / SWITCH PLAYER (Defense)
+                    CircularActionButton(
+                        spot = geom.through,
+                        label = if (homeHasBall) "بينية" else "تبديل",
+                        icon = if (homeHasBall) Icons.Filled.Bolt else Icons.Filled.SwapHoriz,
+                        bgColor = if (homeHasBall) ChampionshipGold.copy(alpha = 0.28f) else StadiumCard.copy(alpha = 0.80f),
+                        borderColor = if (homeHasBall) ChampionshipGold else ElectricCyan,
+                        contentColor = if (homeHasBall) ChampionshipGold else TextPrimary,
+                        tag = if (homeHasBall) "btn_through" else "btn_switch",
+                        onClick = {
+                            if (homeHasBall) onPass(true) else onTackleOrSwitch(true)
+                        }
+                    )
+
+                    // D) SPRINT (ALWAYS VISIBLE — Hold to sprint, quick tap locks/unlocks sprint)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = geom.sprint.x, y = geom.sprint.y)
+                            .size(geom.sprint.size)
+                            .clip(CircleShape)
+                            .background(
+                                if (activeSprint) ChampionshipGold else StadiumCard.copy(alpha = 0.80f)
+                            )
+                            .border(2.dp, ChampionshipGold, CircleShape)
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        val t0 = System.currentTimeMillis()
+                                        sprintHeld = true
+                                        val released = tryAwaitRelease()
+                                        sprintHeld = false
+                                        if (released && System.currentTimeMillis() - t0 < 210L) {
+                                            sprintLocked = !sprintLocked
+                                        }
+                                    }
+                                )
+                            }
+                            .testTag("btn_sprint"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Filled.DirectionsRun,
+                                contentDescription = "سبرينت",
+                                tint = if (activeSprint) StadiumMidnight else ChampionshipGold,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = if (sprintLocked) "سريع 🔒" else "سبرينت",
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (activeSprint) StadiumMidnight else ChampionshipGold,
+                                fontSize = 9.sp
+                            )
+                        }
+                    }
+
+                    // E) SKILL MOVE (Attack) / CLOSE LUNGE (Defense)
+                    CircularActionButton(
+                        spot = geom.skill,
+                        label = if (homeHasBall) "مهارة" else "اندفاع",
+                        icon = Icons.Filled.Bolt,
+                        bgColor = if (homeHasBall) MaverickFlame.copy(alpha = 0.34f) else StadiumCard.copy(alpha = 0.78f),
+                        borderColor = MaverickFlame,
+                        contentColor = TextPrimary,
+                        tag = "btn_skill",
+                        onClick = {
+                            if (homeHasBall) onSkill() else onTackleOrSwitch(false)
+                        }
+                    )
                 }
             }
 
@@ -670,6 +868,48 @@ fun PlayableMatchOverlay(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CircularActionButton(
+    spot: ButtonSpot,
+    label: String,
+    icon: ImageVector,
+    bgColor: Color,
+    borderColor: Color,
+    contentColor: Color,
+    tag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = bgColor,
+        modifier = Modifier
+            .offset(x = spot.x, y = spot.y)
+            .size(spot.size)
+            .border(1.8.dp, borderColor, CircleShape)
+            .testTag(tag)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                fontSize = 10.sp
+            )
         }
     }
 }
