@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Groups
@@ -81,7 +79,6 @@ import com.example.ui.GameViewModel
 import com.example.ui.UiState
 import com.example.ui.components.TopClubBar
 import com.example.ui.gameplay.PlayableMatchOverlay
-import com.example.ui.screens.CareerModeScreen
 import com.example.ui.screens.EventsAndLeaguesScreen
 import com.example.ui.screens.HomeHubScreen
 import com.example.ui.screens.PacksScreen
@@ -103,7 +100,6 @@ const val ROUTE_HOME = "home"
 const val ROUTE_SQUAD = "squad"
 const val ROUTE_PACKS = "packs"
 const val ROUTE_EVENTS = "events"
-const val ROUTE_CAREER = "career"
 
 data class BottomTab(
     val route: String,
@@ -113,11 +109,10 @@ data class BottomTab(
 )
 
 private val bottomTabs = listOf(
-    BottomTab(ROUTE_HOME, "الرئيسية", Icons.Filled.Home, Icons.Outlined.Home),
-    BottomTab(ROUTE_SQUAD, "التشكيلة", Icons.Filled.Groups, Icons.Outlined.Groups),
+    BottomTab(ROUTE_HOME, "العب", Icons.Filled.Home, Icons.Outlined.Home),
+    BottomTab(ROUTE_SQUAD, "النادي", Icons.Filled.Groups, Icons.Outlined.Groups),
     BottomTab(ROUTE_PACKS, "السوق", Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome),
-    BottomTab(ROUTE_EVENTS, "البطولات", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents),
-    BottomTab(ROUTE_CAREER, "الكارير", Icons.AutoMirrored.Filled.TrendingUp, Icons.AutoMirrored.Outlined.TrendingUp)
+    BottomTab(ROUTE_EVENTS, "المصنف", Icons.Filled.EmojiEvents, Icons.Outlined.EmojiEvents)
 )
 
 class MainActivity : ComponentActivity() {
@@ -212,8 +207,6 @@ fun MainGameShell(
     val banner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val packReveal by viewModel.packReveal.collectAsStateWithLifecycle()
     val playableMatch by viewModel.playableMatch.collectAsStateWithLifecycle()
-    val negotiation by viewModel.negotiation.collectAsStateWithLifecycle()
-    val dilemma by viewModel.currentDilemma.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(banner) {
@@ -251,7 +244,7 @@ fun MainGameShell(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CircularProgressIndicator(color = PitchEmerald)
-                    Text("جاري تجهيز ملعب Legend FC...", color = TextSecondary)
+                    Text("FAIR TO PLAY • جاري تجهيز الملعب...", color = TextSecondary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -399,6 +392,17 @@ fun MainGameShell(
                                     awayOvr = rival.ovr
                                 )
                             },
+                            onStartVsaMatch = {
+                                val rival = FootballCatalog.leagueStandingsTemplate.random()
+                                viewModel.startMatch(
+                                    titleAr = "VS Attack • 45ث",
+                                    homeClub = data.club.clubName,
+                                    awayClub = rival.name,
+                                    homeOvr = data.clubOvr,
+                                    awayOvr = rival.ovr,
+                                    isVsaMode = true
+                                )
+                            },
                             onKickOffCustomMatch = { homeTeam, awayTeam, homeOvr, awayOvr ->
                                 viewModel.startMatch(
                                     titleAr = "Kick-Off 3D: $homeTeam × $awayTeam",
@@ -410,8 +414,7 @@ fun MainGameShell(
                             },
                             onNavigateSquad = { navigateTab(ROUTE_SQUAD) },
                             onNavigatePacks = { navigateTab(ROUTE_PACKS) },
-                            onNavigateEvents = { navigateTab(ROUTE_EVENTS) },
-                            onNavigateCareer = { navigateTab(ROUTE_CAREER) }
+                            onNavigateEvents = { navigateTab(ROUTE_EVENTS) }
                         )
                     }
                     composable(ROUTE_SQUAD) {
@@ -511,71 +514,6 @@ fun MainGameShell(
                             }
                         )
                     }
-                    composable(ROUTE_CAREER) {
-                        CareerModeScreen(
-                            data = data,
-                            dilemma = dilemma,
-                            negotiation = negotiation,
-                            onPlayProMatch = {
-                                val fcClubs = com.example.data.Fc27Database.clubs.value
-                                val rival = if (fcClubs.isNotEmpty()) {
-                                    val c = fcClubs.filter { !it.name.equals(data.career.playerClub, ignoreCase = true) }
-                                        .take(30)
-                                        .random()
-                                    com.example.data.LeagueClub(c.name, c.ovr, 0, 0)
-                                } else {
-                                    FootballCatalog.leagueStandingsTemplate.random()
-                                }
-                                viewModel.startMatch(
-                                    titleAr = "مباراة ${data.career.playerName} (${data.career.playerClub})",
-                                    homeClub = data.career.playerClub,
-                                    awayClub = rival.name,
-                                    homeOvr = data.career.playerOvr.coerceAtLeast(data.clubOvr),
-                                    awayOvr = rival.ovr,
-                                    isPlayerCareerMatch = true
-                                )
-                            },
-                            onMakeChoice = { choice -> viewModel.makeCareerChoice(data.career, choice) },
-                            onUpdatePro = viewModel::updateProPlayerInfo,
-                            onAcceptPlayerTransfer = { targetClub ->
-                                viewModel.acceptPlayerTransfer(data.career, targetClub)
-                            },
-                            onSelectClub = viewModel::selectLicensedClub,
-                            onAdvanceMonth = { viewModel.advanceSeasonMonth(data.career, data.managerSquad) },
-                            onStartNegotiation = { player ->
-                                viewModel.startNegotiation(player, data.career)
-                            },
-                            onToggleSellOnClause = viewModel::toggleSellOnClause,
-                            onAdjustOffer = viewModel::adjustOffer,
-                            onUpdateContractTerms = viewModel::updateContractTerms,
-                            onSubmitOffer = { viewModel.submitOffer(data.career) },
-                            onDismissNegotiation = viewModel::dismissNegotiation,
-                            onTrainManagerPlayer = { mp ->
-                                viewModel.trainManagerPlayer(mp, data.career)
-                            },
-                            onRetireManagerPlayer = { mp ->
-                                viewModel.retireManagerPlayer(mp, data.career)
-                            },
-                            onSellManagerPlayer = { mp ->
-                                viewModel.sellManagerPlayer(mp, data.career)
-                            },
-                            onScoutYouth = { region ->
-                                viewModel.scoutYouthPlayer(region, data.career)
-                            },
-                            onTrainYouth = viewModel::trainYouth,
-                            onPromoteYouth = viewModel::promoteYouth,
-                            onSelectAgentClient = viewModel::selectAgentClient,
-                            onSignSponsorDeal = { brand, valBoost, comm ->
-                                viewModel.signAgentSponsorship(brand, valBoost, comm, data.career, data.club)
-                            },
-                            onBookAgentCamp = {
-                                viewModel.bookAgentTrainingCamp(data.career, data.club)
-                            },
-                            onBrokerAgentTransfer = { clubName, comm ->
-                                viewModel.brokerAgentTransfer(clubName, comm, data.career, data.club)
-                            }
-                        )
-                    }
                 }
                 }
             }
@@ -587,6 +525,8 @@ fun MainGameShell(
                     onJoystickInput = viewModel::updateJoystick,
                     onPass = viewModel::passBall,
                     onShoot = viewModel::shootBall,
+                    onFinesseShoot = viewModel::finesseShootBall,
+                    onCycleFcIq = viewModel::cycleFcIqTactic,
                     onSkill = viewModel::triggerSkillMove,
                     onTackleOrSwitch = viewModel::tackleOrSwitch,
                     onResolvePenalty = viewModel::resolvePenalty,

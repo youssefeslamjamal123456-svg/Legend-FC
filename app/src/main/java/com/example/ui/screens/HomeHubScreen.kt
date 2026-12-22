@@ -25,8 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Groups
@@ -70,18 +70,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.Fc27Database
 import com.example.data.FootballCatalog
-import com.example.data.PersonalityType
-import com.example.data.formatEuroValue
-import com.example.data.monthNameAr
-import com.example.data.transferWindowForMonth
+import com.example.data.UflFcHybridSystems
 import com.example.ui.GameDashboardData
 import com.example.ui.components.ClubCrestBadge
 import com.example.ui.components.FutPlayerCard
 import com.example.ui.theme.ChampionshipGold
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.ErrorCrimson
-import com.example.ui.theme.HeartbeatEmerald
-import com.example.ui.theme.MaverickFlame
 import com.example.ui.theme.OutfitFontFamily
 import com.example.ui.theme.PitchEmerald
 import com.example.ui.theme.StadiumBorder
@@ -90,49 +85,51 @@ import com.example.ui.theme.StadiumCardElevated
 import com.example.ui.theme.StadiumMidnight
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VirtuosoCyan
 
 @Composable
 fun HomeHubScreen(
     data: GameDashboardData,
     onQuickMatch: () -> Unit,
+    onStartVsaMatch: () -> Unit,
     onKickOffCustomMatch: (String, String, Int, Int) -> Unit,
     onNavigateSquad: () -> Unit,
     onNavigatePacks: () -> Unit,
-    onNavigateEvents: () -> Unit,
-    onNavigateCareer: () -> Unit
+    onNavigateEvents: () -> Unit
 ) {
     val context = LocalContext.current
-    val windowState = transferWindowForMonth(data.career.currentMonth)
-    val dominant = data.career.dominantPersonality
-    val personalityColor = when (dominant) {
-        PersonalityType.MAVERICK -> MaverickFlame
-        PersonalityType.VIRTUOSO -> VirtuosoCyan
-        PersonalityType.HEARTBEAT -> HeartbeatEmerald
-    }
 
     var showKickOffDialog by remember { mutableStateOf(false) }
     var showFriendsDuelDialog by remember { mutableStateOf(false) }
+
+    val fc27ClubsCount by Fc27Database.clubs.collectAsStateWithLifecycle()
+    val divLevel = (data.eventProgress.firstOrNull { it.eventKey == "rivals_division" }?.stage ?: 1).coerceIn(1, 10)
+    val repReport = remember(data.club, data.starters) {
+        UflFcHybridSystems.calculateReputation(data.club, data.starters)
+    }
+    val chemReport = remember(data.starters) {
+        UflFcHybridSystems.calculateChemistry(data.starters)
+    }
+    val rpPoints = (data.club.clubWins * 320 + data.clubOvr * 120).coerceAtLeast(1200)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(StadiumMidnight),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Hero Cover Card
+        // UFL Signature Arena Hero Panel
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(188.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(1.5.dp, ChampionshipGold.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .height(198.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(1.dp, PitchEmerald.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.img_legend_cover),
-                    contentDescription = "غلاف لعبة Legend FC",
+                    painter = painterResource(id = R.drawable.img_ufl_arena_hero_1797959211497),
+                    contentDescription = "استاد Legend FC الليلي",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -142,18 +139,30 @@ fun HomeHubScreen(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
+                                    StadiumMidnight.copy(alpha = 0.35f),
                                     StadiumMidnight.copy(alpha = 0.25f),
-                                    Color.Transparent,
-                                    StadiumMidnight.copy(alpha = 0.74f),
+                                    StadiumMidnight.copy(alpha = 0.80f),
                                     StadiumMidnight.copy(alpha = 0.96f)
                                 )
                             )
                         )
                 )
+                // Signature UFL top volt-lime edge stripe
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(PitchEmerald, PitchEmerald.copy(alpha = 0.25f), Color.Transparent)
+                            )
+                        )
+                )
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp),
+                        .padding(14.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
@@ -163,57 +172,82 @@ fun HomeHubScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(StadiumMidnight.copy(alpha = 0.85f))
-                                    .border(1.dp, ChampionshipGold, RoundedCornerShape(50))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(PitchEmerald)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = "LEGEND FC",
+                                    text = "FAIR TO PLAY",
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp,
-                                    color = ChampionshipGold
+                                    fontSize = 10.sp,
+                                    color = StadiumMidnight,
+                                    letterSpacing = 0.8.sp
                                 )
                             }
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(StadiumMidnight.copy(alpha = 0.78f))
-                                    .border(1.dp, PitchEmerald, RoundedCornerShape(50))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(StadiumMidnight.copy(alpha = 0.85f))
+                                    .border(1.dp, StadiumBorder, RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = "موسم ${data.career.seasonYear} • ${monthNameAr(data.career.currentMonth)}",
-                                    style = MaterialTheme.typography.labelLarge,
+                                    text = "موسم ${data.career.seasonYear} • قسم $divLevel",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = TextPrimary
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(StadiumMidnight.copy(alpha = 0.86f))
+                                .border(1.dp, PitchEmerald.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                                .padding(horizontal = 10.dp, vertical = 3.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "OVR",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = "${data.clubOvr}",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp,
                                     color = PitchEmerald
                                 )
                             }
                         }
-                        Text(
-                            text = "OVR ${data.clubOvr}",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 22.sp,
-                            color = ChampionshipGold
-                        )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "أهلاً كابتن ${data.club.managerName}!",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "الانتصارات: ${data.club.clubWins} من ${data.club.clubMatchesPlayed} مباراة • ${data.squad.size} لاعب بالنادي",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "مرحباً كابتن ${data.club.managerName}",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "RP $rpPoints • ${data.club.clubWins} فوز من ${data.club.clubMatchesPlayed} • ${fc27ClubsCount.size.coerceAtLeast(19)} نادٍ و63 دورياً جاهزة",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = onQuickMatch,
@@ -221,24 +255,32 @@ fun HomeHubScreen(
                                     containerColor = PitchEmerald,
                                     contentColor = StadiumMidnight
                                 ),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .weight(1.3f)
                                     .height(48.dp)
                                     .testTag("quick_match_button")
                             ) {
                                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("مباراة 3D سريعة", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(
+                                    "العب الآن • PLAY 3D",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp
+                                )
                             }
                             OutlinedButton(
                                 onClick = { showKickOffDialog = true },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, TextPrimary.copy(alpha = 0.55f)),
                                 modifier = Modifier
+                                    .weight(0.9f)
                                     .height(48.dp)
+                                    .background(StadiumMidnight.copy(alpha = 0.65f), RoundedCornerShape(6.dp))
                                     .testTag("custom_kickoff_button")
                             ) {
-                                Text("اختر الفريقين", color = ChampionshipGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("اختر الفريقين", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -246,68 +288,135 @@ fun HomeHubScreen(
             }
         }
 
-        // Play vs Friends Banner (1v1 Local Shootout + Share Challenge)
+        // UFL Club Stats Strip (Reputation / Ranked / Squad / Window)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                UflMetricTile(
+                    label = "الدوري المصنف",
+                    value = "DIV $divLevel",
+                    accent = PitchEmerald,
+                    modifier = Modifier.weight(1f)
+                )
+                UflMetricTile(
+                    label = "السمعة RP",
+                    value = "$rpPoints",
+                    accent = ElectricCyan,
+                    modifier = Modifier.weight(1f)
+                )
+                UflMetricTile(
+                    label = "لاعبو النادي",
+                    value = "${data.squad.size}",
+                    accent = TextPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                UflMetricTile(
+                    label = "التناغم",
+                    value = "${chemReport.totalChemistry}/33",
+                    accent = PitchEmerald,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Play vs Friends Banner (1v1 Local Showdown + Share Challenge)
         item {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = StadiumCard,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, ElectricCyan.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                    .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
                     .clickable { showFriendsDuelDialog = true }
                     .testTag("play_vs_friends_card")
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 4.dp, height = 64.dp)
+                            .background(ElectricCyan)
+                    )
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(ElectricCyan.copy(alpha = 0.14f))
+                                    .border(1.dp, ElectricCyan.copy(alpha = 0.45f), RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Group, contentDescription = null, tint = ElectricCyan, modifier = Modifier.size(20.dp))
+                            }
+                            Column {
+                                Text("SHOWDOWN 1v1 • تحدي الأصدقاء", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                                Text(
+                                    text = "تحدي ركلات الترجيح على نفس الجهاز أو إرسال رابط تحدٍ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(ElectricCyan.copy(alpha = 0.16f)),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(ElectricCyan.copy(alpha = 0.16f))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
                         ) {
-                            Icon(Icons.Filled.Group, contentDescription = null, tint = ElectricCyan)
-                        }
-                        Column {
-                            Text("اللعب ضد الأصدقاء (1 ضد 1)", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(
-                                text = "تحدي ركلات الترجيح مع صديقك على نفس الجهاز أو إرسال دعوة تحدي",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
-                                fontSize = 12.sp
-                            )
+                            Text("تحدَّ الآن", color = ElectricCyan, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                         }
                     }
-                    Text("تحدَّ الآن", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
             }
         }
 
-        // Quick Mode Grid
+        // Quick Mode Grid Header
         item {
-            Text(
-                text = "أوضاع اللعب الرسمية",
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(modifier = Modifier.size(width = 4.dp, height = 18.dp).background(PitchEmerald))
+                Text(
+                    text = "أوضاع اللعب التنافسية",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary
+                )
+            }
         }
 
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HubQuickCard(
+                    title = "المصنف والبطولات",
+                    subtitle = "الدوري المصنف • مواجهة الأسبوع • 63 دورياً",
+                    icon = Icons.Filled.EmojiEvents,
+                    accent = PitchEmerald,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("hub_events_card"),
+                    onClick = onNavigateEvents
+                )
+                HubQuickCard(
                     title = "السوق والباكات",
-                    subtitle = "أساطير معتزلين + عقود وباكات",
+                    subtitle = "انتقالات حرة • أساطير • Boosters",
                     icon = Icons.Filled.AutoAwesome,
                     accent = ChampionshipGold,
                     modifier = Modifier
@@ -315,59 +424,49 @@ fun HomeHubScreen(
                         .testTag("hub_packs_card"),
                     onClick = onNavigatePacks
                 )
-                HubQuickCard(
-                    title = "البطولات والرايفلز",
-                    subtitle = "كأس العالم، الأبطال، رايفلز، درافت",
-                    icon = Icons.Filled.EmojiEvents,
-                    accent = ElectricCyan,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("hub_events_card"),
-                    onClick = onNavigateEvents
-                )
             }
         }
 
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HubQuickCard(
-                    title = "التشكيلة والتطوير",
-                    subtitle = "خطة ${data.club.formation} • تدريب الطاقات",
+                    title = "إدارة النادي والتشكيلة",
+                    subtitle = "خطة ${data.club.formation} • تطوير الطاقات والـ RP",
                     icon = Icons.Filled.Groups,
-                    accent = PitchEmerald,
+                    accent = ElectricCyan,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("hub_squad_card"),
                     onClick = onNavigateSquad
                 )
                 HubQuickCard(
-                    title = "الكارير ووكيل اللاعب",
-                    subtitle = "شخصية ${dominant.titleAr} + مدير أعمال",
-                    icon = Icons.AutoMirrored.Filled.TrendingUp,
-                    accent = personalityColor,
+                    title = "VS Attack • 45ث",
+                    subtitle = "هجمات سريعة متتالية • فرص ذهبية 🔥",
+                    icon = Icons.Filled.Bolt,
+                    accent = ChampionshipGold,
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("hub_career_card"),
-                    onClick = onNavigateCareer
+                        .testTag("hub_vsa_card"),
+                    onClick = onStartVsaMatch
                 )
             }
         }
 
-        // Manager Career & Youth Academy Live Status Strip
+        // Ultimate Team Hybrid Status Strip (UFL Fair-Cap RP + FC 27 Chemistry)
         item {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = StadiumCard,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, StadiumBorder, RoundedCornerShape(18.dp))
-                    .clickable(onClick = onNavigateCareer)
+                    .border(1.dp, PitchEmerald.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                    .clickable(onClick = onNavigateSquad)
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -376,26 +475,23 @@ fun HomeHubScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        ClubCrestBadge(clubName = data.career.managedClub, size = 44.dp)
+                        ClubCrestBadge(clubName = data.club.clubName, size = 40.dp)
                         Column {
                             Text(
-                                text = "مود المدرب والأكاديمية (${data.career.managedClub})",
+                                text = "Ultimate Team • ${repReport.divisionTitleAr}",
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = windowState.titleAr,
+                                text = "RP: ${repReport.rpUsed / 1000}K/${repReport.rpCap / 1000}K • تناغم: ${chemReport.totalChemistry}/33 (+${chemReport.ovrBoost} OVR)",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (windowState.open) PitchEmerald else ChampionshipGold
-                            )
-                            Text(
-                                text = "الميزانية: ${formatEuroValue(data.career.transferBudgetEur)} • المعتزلين: ${data.retiredPlayers.size}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = if (repReport.withinFairCap) PitchEmerald else ChampionshipGold,
+                                fontSize = 11.sp
                             )
                         }
                     }
-                    Icon(Icons.Filled.SportsSoccer, contentDescription = null, tint = ChampionshipGold)
+                    Icon(Icons.Filled.SportsSoccer, contentDescription = null, tint = PitchEmerald)
                 }
             }
         }
@@ -471,12 +567,12 @@ fun HomeHubScreen(
 
         Dialog(onDismissRequest = { showKickOffDialog = false }) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = StadiumCard,
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
-                    .border(1.5.dp, PitchEmerald, RoundedCornerShape(22.dp))
+                    .border(1.dp, PitchEmerald, RoundedCornerShape(10.dp))
             ) {
                 Column(
                     modifier = Modifier
@@ -744,6 +840,41 @@ fun HomeHubScreen(
 }
 
 @Composable
+private fun UflMetricTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = StadiumCard,
+        modifier = modifier.border(1.dp, StadiumBorder, RoundedCornerShape(6.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextSecondary,
+                maxLines = 1
+            )
+            Text(
+                text = value,
+                fontFamily = OutfitFontFamily,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun HubQuickCard(
     title: String,
     subtitle: String,
@@ -753,27 +884,37 @@ private fun HubQuickCard(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(8.dp),
         color = StadiumCard,
         modifier = modifier
-            .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center
+                    .size(width = 4.dp, height = 96.dp)
+                    .background(accent)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(accent.copy(alpha = 0.14f))
+                        .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
             }
-            Text(title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
         }
     }
 }

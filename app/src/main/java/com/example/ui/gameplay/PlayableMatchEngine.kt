@@ -1,6 +1,8 @@
 package com.example.ui.gameplay
 
+import com.example.data.FcIqTactic
 import com.example.data.LiveEventDef
+import com.example.data.VsaChanceType
 import com.example.ui.MatchStance
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -83,6 +85,14 @@ data class PlayableMatchState(
     val isPlayerCareerMatch: Boolean = false,
     val isRivalsMatch: Boolean = false,
     val isChampionsMatch: Boolean = false,
+    val isVsaMode: Boolean = false,
+    val fcIqTactic: FcIqTactic = FcIqTactic.BUILD_UP,
+    val vsaChanceLabel: String? = null,
+    val vsaAiScoreTimer: Float = 9.5f,
+    val activePlayStyle: String? = null,
+    val playStyleTimer: Float = 0f,
+    val xpEarned: Int = 0,
+    val rpEarned: Int = 0,
     val proPlayerName: String = "",
     val elapsedSeconds: Float = 0f,
     val matchDurationSeconds: Float = 75f,
@@ -198,7 +208,7 @@ object PlayableMatchEngine {
             MatchStance.ATTACKING -> -0.11f
             MatchStance.BALANCED -> 0f
             MatchStance.DEFENSIVE -> 0.10f
-        }
+        } + state.fcIqTactic.lineShiftY
 
         var ball = state.ball
         var controlledIdx = state.controlledHomeIndex
@@ -209,6 +219,24 @@ object PlayableMatchEngine {
         var goalBanner: String? = null
         var goalFlash = 0f
         var penalty = state.penalty
+        var nextPlayStyleTimer = (state.playStyleTimer - dt).coerceAtLeast(0f)
+        var nextPlayStyle = if (nextPlayStyleTimer <= 0f) null else state.activePlayStyle
+        var nextXp = state.xpEarned
+        var nextVsaTimer = state.vsaAiScoreTimer
+        var nextVsaLabel = state.vsaChanceLabel
+
+        // FC Mobile VS Attack live opponent background scoring ticker
+        if (state.isVsaMode) {
+            nextVsaTimer -= dt
+            if (nextVsaTimer <= 0f) {
+                val aiChance = 0.56f + ((state.awayOvr - state.homeOvr) * 0.015f).coerceIn(-0.18f, 0.22f)
+                if (Random.nextFloat() < aiChance) {
+                    awayGoals++
+                    commentary = "VSA مباشر: ${state.awayClub} سجل هدفاً! رد بسرعة!"
+                }
+                nextVsaTimer = Random.nextFloat() * 4.5f + 7.2f
+            }
+        }
 
         val updatedPlayers = state.players.toMutableList()
         val joyMag = hypot(joyX, joyY)
@@ -225,8 +253,8 @@ object PlayableMatchEngine {
                 val autoPress = pressing && ball.ownerTeam != 0 && joyMag <= 0.15f
                 val activeSprint = (sprinting || (pressing && ball.ownerTeam != 0)) && p.stamina > 0.06f
                 val staminaFactor = 0.80f + p.stamina * 0.20f
-                val maxSpeed = 0.28f * homeSpeedBoost * staminaFactor *
-                    (if (activeSprint) 1.36f else 1f) *
+                val maxSpeed = 0.31f * homeSpeedBoost * staminaFactor *
+                    (if (activeSprint) 1.38f else 1f) *
                     (if (nextSkill > 0f) 1.24f else 1f)
 
                 val (dirX, dirY, inputStrength) = if (autoPress) {
@@ -243,7 +271,7 @@ object PlayableMatchEngine {
 
                 val targetVx = dirX * maxSpeed * inputStrength
                 val targetVy = dirY * maxSpeed * inputStrength
-                val blend = (dt * (if (inputStrength > 0.05f) 11.5f else 9.0f)).coerceIn(0f, 1f)
+                val blend = (dt * (if (inputStrength > 0.05f) 16.5f else 12.0f)).coerceIn(0f, 1f)
                 val newVx = p.vx + (targetVx - p.vx) * blend
                 val newVy = p.vy + (targetVy - p.vy) * blend
 
@@ -299,23 +327,29 @@ object PlayableMatchEngine {
                 )
             } else if (p.isHome) {
                 // Intelligent teammate positioning: forward runs in attack, compact block in defense
+                val aiPressBoost = if (ball.ownerTeam != 0 && isClosestOnTeam(updatedPlayers, i, ball.x, ball.y, true)) {
+                    state.fcIqTactic.aiPressMultiplier
+                } else 1f
                 val target = if (ball.ownerTeam == 0) {
                     val isForwardLine = i >= 8
                     val isMidfield = i in 5..7
                     val attackPush = when {
-                        isForwardLine -> -0.22f
-                        isMidfield -> -0.15f
-                        else -> -0.08f
+                        isForwardLine -> state.fcIqTactic.attackPushBonus - 0.10f
+                        isMidfield -> state.fcIqTactic.attackPushBonus
+                        else -> state.fcIqTactic.attackPushBonus + 0.07f
                     }
                     val flankShift = (ball.x - 0.5f) * 0.28f
+                    val wingerCutIn = if ((i == 8 || i == 9) && ball.y < 0.55f) {
+                        if (i == 8) 0.06f else -0.06f
+                    } else 0f
                     Pair(
-                        (p.homeX + flankShift).coerceIn(0.08f, 0.92f),
+                        (p.homeX + flankShift + wingerCutIn).coerceIn(0.08f, 0.92f),
                         (p.homeY + stanceYOffset + attackPush).coerceIn(0.11f, 0.87f)
                     )
                 } else if (isClosestOnTeam(updatedPlayers, i, ball.x, ball.y, true) && i != controlledIdx) {
-                    // Teammate AI shadows carrier without overcommitting
-                    val containX = ball.x + (0.5f - ball.x) * 0.15f
-                    val containY = (ball.y + 0.04f).coerceAtMost(0.90f)
+                    // Teammate AI presses carrier scaled by FC IQ tactic
+                    val containX = ball.x + (0.5f - ball.x) * 0.12f
+                    val containY = (ball.y + 0.03f).coerceAtMost(0.90f)
                     Pair(containX, containY)
                 } else {
                     val shiftY = ((ball.y - 0.5f) * 0.24f + stanceYOffset)
@@ -326,7 +360,7 @@ object PlayableMatchEngine {
                 }
                 updatedPlayers[i] = moveToward(
                     p, target.first, target.second,
-                    0.22f * homeSpeedBoost, dt, nextSkill, nextCool, nextDiveTimer, nextDiveDir
+                    0.235f * homeSpeedBoost * aiPressBoost, dt, nextSkill, nextCool, nextDiveTimer, nextDiveDir
                 )
             } else {
                 // Intelligent Opponent AI
@@ -375,7 +409,10 @@ object PlayableMatchEngine {
                     spinX = 0f
                 )
                 stats = stats.copy(tacklesWon = stats.tacklesWon + 1)
-                commentary = "ضغط ممتاز وافتكاك من ${defender.name}!"
+                nextXp += 35
+                nextPlayStyle = "ANTICIPATE+"
+                nextPlayStyleTimer = 1.2f
+                commentary = "ANTICIPATE+ • افتكاك نظيف من ${defender.name}!"
             }
         }
 
@@ -496,10 +533,11 @@ object PlayableMatchEngine {
 
             if (nextBy <= 0.028f && inGoalMouthX && underCrossbar) {
                 homeGoals++
+                nextXp += 140
                 val scorer = updatedPlayers.getOrNull(ball.lastTouchHomeIndex)?.name ?: "الهداف"
                 goalBanner = "جوووووول! $scorer ⚽🔥"
-                goalFlash = 1.6f
-                commentary = "هدف عالمي لـ ${state.homeClub} بتوقيع $scorer!"
+                goalFlash = if (state.isVsaMode) 1.05f else 1.55f
+                commentary = if (state.isVsaMode) "VSA هدف سريع بتوقيع $scorer! (+140 XP)" else "هدف عالمي لـ ${state.homeClub} بتوقيع $scorer! (+140 XP)"
                 stats = stats.copy(scorers = stats.scorers + scorer)
             } else if (nextBy >= 0.972f && inGoalMouthX && underCrossbar) {
                 awayGoals++
@@ -515,6 +553,14 @@ object PlayableMatchEngine {
                 commentary = "يا الله! الكرة ترتطم بالقائم!"
                 ball = ball.copy(x = clampedX, y = clampedY, vx = nvx, vy = nvy, z = nextBz, vz = nextBvz, spinX = 0f)
             } else if (nextBy <= 0.020f || nextBy >= 0.980f) {
+                if (state.isVsaMode) {
+                    val vsaReset = spawnNextVsaChance(state.copy(players = updatedPlayers, homeGoals = homeGoals, awayGoals = awayGoals, elapsedSeconds = nextElapsed))
+                    return vsaReset.copy(
+                        stats = stats,
+                        xpEarned = nextXp,
+                        commentaryBanner = if (inGoalMouthX && !underCrossbar) "عالية! هجمة VSA جديدة فوراً" else "ضاعت الفرصة! هجمة VSA جديدة!"
+                    )
+                }
                 // Realistic Goal Kick restart instead of invisible back wall bounce!
                 val isAwayEnd = nextBy <= 0.020f
                 val gkIdx = if (isAwayEnd) 11 else 0
@@ -550,15 +596,26 @@ object PlayableMatchEngine {
                         val p = updatedPlayers[idx]
                         if (p.tackleCooldown > 0f) continue
                         val dist = hypot(p.x - clampedX, p.y - clampedY)
-                        val gkDiveBonus = if (p.isGk && p.diveTimer > 0f) 0.020f else 0f
-                        val catchRadius = if (p.isGk) 0.054f + gkDiveBonus else 0.034f
-                        if (dist < catchRadius && (p.isGk || (speed < 0.68f && nextBz < 1.35f))) {
+                        val gkDiveBonus = if (p.isGk && p.diveTimer > 0f) 0.022f else 0f
+                        val catchRadius = if (p.isGk) 0.056f + gkDiveBonus else 0.046f
+                        if (dist < catchRadius && (p.isGk || (speed < 0.94f && nextBz < 1.45f))) {
+                            if (p.isGk && state.isVsaMode && !p.isHome) {
+                                // In VSA mode, GK save immediately advances to next chance
+                                val vsaReset = spawnNextVsaChance(
+                                    state.copy(players = updatedPlayers, homeGoals = homeGoals, awayGoals = awayGoals, elapsedSeconds = nextElapsed)
+                                )
+                                return vsaReset.copy(
+                                    stats = stats,
+                                    xpEarned = nextXp,
+                                    commentaryBanner = "تصدي من ${p.name}! هجمة VSA جديدة فوراً"
+                                )
+                            }
                             if (p.isGk && speed > 0.44f) {
                                 // Realistic parried save
                                 commentary = "تصدي عالمي من الحارس ${p.name}!"
                                 val clearDir = if (p.isHome) -1f else 1f
-                                nvx = (if (clampedX > 0.5f) 0.24f else -0.24f) + (Random.nextFloat() - 0.5f) * 0.15f
-                                nvy = clearDir * 0.42f
+                                nvx = (if (clampedX > 0.5f) 0.26f else -0.26f) + (Random.nextFloat() - 0.5f) * 0.14f
+                                nvy = clearDir * 0.46f
                                 nextBvz = 3.2f
                                 nextSpinX = 0f
                                 updatedPlayers[idx] = p.copy(
@@ -615,6 +672,7 @@ object PlayableMatchEngine {
         )
 
         val finished = nextElapsed >= state.matchDurationSeconds
+        val rpLive = if (homeGoals > awayGoals) 185 + homeGoals * 35 else if (homeGoals == awayGoals) 85 else 35
         return state.copy(
             elapsedSeconds = nextElapsed.coerceAtMost(state.matchDurationSeconds),
             homeGoals = homeGoals,
@@ -627,6 +685,12 @@ object PlayableMatchEngine {
             goalBannerText = goalBanner,
             goalFlashTimer = goalFlash,
             commentaryBanner = commentary,
+            activePlayStyle = nextPlayStyle,
+            playStyleTimer = nextPlayStyleTimer,
+            xpEarned = nextXp,
+            rpEarned = rpLive,
+            vsaAiScoreTimer = nextVsaTimer,
+            vsaChanceLabel = nextVsaLabel,
             stats = stats,
             penalty = penalty,
             finished = finished
@@ -692,7 +756,7 @@ object PlayableMatchEngine {
         val dx = leadX - passer.x
         val dy = leadY - passer.y
         val len = hypot(dx, dy).coerceAtLeast(0.01f)
-        val passSpeed = if (throughBall) 0.72f else (0.58f + len * 0.35f).coerceAtMost(0.76f)
+        val passSpeed = if (throughBall) 0.86f else (0.72f + len * 0.32f).coerceAtMost(0.90f)
 
         val players = state.players.toMutableList()
         players[ball.ownerIndex] = passer.copy(tackleCooldown = 0.32f)
@@ -710,40 +774,69 @@ object PlayableMatchEngine {
                 lastTouchHomeIndex = ball.ownerIndex
             ),
             controlledHomeIndex = if (!targetPlayer.isGk) targetIdx else state.controlledHomeIndex,
+            activePlayStyle = if (throughBall) "INCISIVE PASS+" else state.activePlayStyle,
+            playStyleTimer = if (throughBall) 1.15f else state.playStyleTimer,
+            xpEarned = state.xpEarned + if (throughBall) 25 else 15,
             stats = state.stats.copy(passesCompleted = state.stats.passesCompleted + 1),
-            commentaryBanner = if (throughBall) "بينية ذكية نحو ${targetPlayer.name}!" else "تمريرة متقنة إلى ${targetPlayer.name}"
+            commentaryBanner = if (throughBall) "INCISIVE PASS+ • بينية قاتلة نحو ${targetPlayer.name}!" else "تمريرة متقنة إلى ${targetPlayer.name}"
         )
     }
 
     fun performShoot(
         state: PlayableMatchState,
         power: Float,
-        aimXOffset: Float
+        aimXOffset: Float,
+        finesse: Boolean = false
     ): PlayableMatchState {
         val ball = state.ball
         if (ball.ownerTeam != 0 || ball.ownerIndex !in state.players.indices) return state
         val shooter = state.players[ball.ownerIndex]
         val clampedPower = power.coerceIn(0.25f, 1.0f)
-        val overcharged = clampedPower > 0.94f
-        val targetX = (0.5f + aimXOffset.coerceIn(-1f, 1f) * 0.11f + if (overcharged) 0.09f else 0f).coerceIn(0.32f, 0.68f)
+        val greenTimed = !finesse && clampedPower in 0.70f..0.88f
+        val overcharged = !finesse && clampedPower > 0.94f
+
+        val targetX = when {
+            finesse -> (0.5f + (if (aimXOffset >= 0f) 0.088f else -0.088f)).coerceIn(0.398f, 0.602f)
+            greenTimed -> (0.5f + aimXOffset.coerceIn(-1f, 1f) * 0.095f).coerceIn(0.398f, 0.602f)
+            else -> (0.5f + aimXOffset.coerceIn(-1f, 1f) * 0.11f + if (overcharged) 0.09f else 0f).coerceIn(0.32f, 0.68f)
+        }
         val targetY = 0.015f
         val dx = targetX - shooter.x
         val dy = targetY - shooter.y
         val len = hypot(dx, dy).coerceAtLeast(0.01f)
-        val speed = 0.68f + clampedPower * 0.46f
-        val loftVz = 2.4f + clampedPower * 4.1f + (if (overcharged) 3.2f else 0f)
-        val finesseCurl = -aimXOffset.coerceIn(-1f, 1f) * 0.32f
+        val speed = when {
+            greenTimed -> 1.12f
+            finesse -> 0.88f
+            else -> 0.68f + clampedPower * 0.44f
+        }
+        val loftVz = when {
+            finesse -> 3.4f
+            greenTimed -> 3.1f
+            overcharged -> 7.6f
+            else -> 2.4f + clampedPower * 3.8f
+        }
+        val finesseCurl = if (finesse) {
+            (if (shooter.x <= 0.5f) -0.62f else 0.62f)
+        } else {
+            -aimXOffset.coerceIn(-1f, 1f) * 0.30f
+        }
         val onTarget = targetX in GOAL_LEFT_X..GOAL_RIGHT_X && !overcharged
 
         val players = state.players.toMutableList()
         players[ball.ownerIndex] = shooter.copy(tackleCooldown = 0.42f)
-        // Trigger Away GK Dive animation
         if (players.size > 11) {
             val awayGk = players[11]
             players[11] = awayGk.copy(
                 diveDir = if (targetX >= awayGk.x) 1f else -1f,
                 diveTimer = 0.65f
             )
+        }
+
+        val badge = when {
+            finesse -> "FINESSE SHOT+"
+            greenTimed -> "GREEN TIMED+"
+            clampedPower > 0.88f -> "POWER SHOT+"
+            else -> null
         }
 
         return state.copy(
@@ -758,13 +851,18 @@ object PlayableMatchEngine {
                 ownerIndex = -1,
                 lastTouchHomeIndex = ball.ownerIndex
             ),
+            activePlayStyle = badge ?: state.activePlayStyle,
+            playStyleTimer = if (badge != null) 1.5f else state.playStyleTimer,
+            xpEarned = state.xpEarned + if (greenTimed || finesse) 30 else 10,
             stats = state.stats.copy(
                 homeShots = state.stats.homeShots + 1,
                 homeShotsOnTarget = state.stats.homeShotsOnTarget + if (onTarget) 1 else 0
             ),
             commentaryBanner = when {
+                finesse -> "FINESSE SHOT+ • تسديدة R2 مقوّسة رائعة من ${shooter.name}!"
+                greenTimed -> "GREEN TIMED+ • توقيت أخضر مثالي من ${shooter.name}!"
                 overcharged -> "قذيفة عالية فوق المرمى!"
-                clampedPower in 0.56f..0.89f -> "تسديدة صاروخية مقوّسة من ${shooter.name}!"
+                clampedPower > 0.88f -> "POWER SHOT+ • صاروخية من ${shooter.name}!"
                 else -> "تسديدة أرضية خادعة من ${shooter.name}!"
             }
         )
@@ -779,13 +877,16 @@ object PlayableMatchEngine {
         players[idx] = p.copy(
             skillTimer = 0.85f,
             stamina = (p.stamina - 0.10f).coerceAtLeast(0.05f),
-            x = (p.x + p.facingX * 0.018f).coerceIn(0.04f, 0.96f),
-            y = (p.y + p.facingY * 0.018f).coerceIn(0.04f, 0.96f)
+            x = (p.x + p.facingX * 0.022f).coerceIn(0.04f, 0.96f),
+            y = (p.y + p.facingY * 0.022f).coerceIn(0.04f, 0.96f)
         )
         return state.copy(
             players = players,
+            activePlayStyle = "TRICKSTER+",
+            playStyleTimer = 1.1f,
+            xpEarned = state.xpEarned + 20,
             stats = state.stats.copy(skillsPerformed = state.stats.skillsPerformed + 1),
-            commentaryBanner = "مراوغة سريعة من ${p.name}!"
+            commentaryBanner = "TRICKSTER+ • مراوغة ساحرة من ${p.name}!"
         )
     }
 
@@ -855,6 +956,7 @@ object PlayableMatchEngine {
     }
 
     private fun resetAfterGoal(state: PlayableMatchState): PlayableMatchState {
+        if (state.isVsaMode) return spawnNextVsaChance(state)
         val resetPlayers = state.players.map { p ->
             p.copy(x = p.homeX, y = p.homeY, vx = 0f, vy = 0f, skillTimer = 0f, tackleCooldown = 0f, stridePhase = 0f, diveTimer = 0f, diveDir = 0f)
         }
@@ -866,6 +968,31 @@ object PlayableMatchEngine {
             camFocusX = 0.5f,
             camFocusY = 0.5f,
             commentaryBanner = "استئناف اللعب من منتصف الملعب!"
+        )
+    }
+
+    fun spawnNextVsaChance(state: PlayableMatchState): PlayableMatchState {
+        val chance = VsaChanceType.entries.random()
+        val spawnX = chance.spawnXRange.start + Random.nextFloat() * (chance.spawnXRange.endInclusive - chance.spawnXRange.start)
+        val spawnY = chance.spawnY
+        val players = state.players.mapIndexed { idx, p ->
+            when {
+                idx == 10 -> p.copy(x = spawnX, y = spawnY, vx = 0f, vy = 0f, facingX = 0f, facingY = -1f, tackleCooldown = 0f, skillTimer = 0f)
+                idx == 8 -> p.copy(x = (spawnX - 0.16f).coerceAtLeast(0.14f), y = (spawnY + 0.03f).coerceAtMost(0.55f), vx = 0f, vy = 0f)
+                idx == 9 -> p.copy(x = (spawnX + 0.16f).coerceAtMost(0.86f), y = (spawnY + 0.03f).coerceAtMost(0.55f), vx = 0f, vy = 0f)
+                idx == 11 -> p.copy(x = 0.50f, y = 0.06f, vx = 0f, vy = 0f, diveTimer = 0f)
+                idx in 12..15 -> p.copy(x = p.homeX, y = (spawnY - 0.12f).coerceAtLeast(0.12f), vx = 0f, vy = 0f)
+                else -> p.copy(x = p.homeX, y = p.homeY, vx = 0f, vy = 0f, tackleCooldown = 0f, diveTimer = 0f)
+            }
+        }
+        return state.copy(
+            players = players,
+            ball = PitchBall(x = spawnX, y = spawnY - 0.01f, ownerTeam = 0, ownerIndex = 10, lastTouchHomeIndex = 10),
+            controlledHomeIndex = 10,
+            camFocusX = spawnX,
+            camFocusY = spawnY,
+            vsaChanceLabel = chance.titleAr,
+            commentaryBanner = "هجمة VS Attack: ${chance.titleAr} — سدد بسرعة!"
         )
     }
 

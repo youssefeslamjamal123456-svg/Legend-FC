@@ -8,7 +8,9 @@ import com.example.data.CareerState
 import com.example.data.ClubProfile
 import com.example.data.EventProgress
 import com.example.data.Fc27Database
+import com.example.data.FcIqTactic
 import com.example.data.FootballCatalog
+import com.example.data.UflFcHybridSystems
 import com.example.data.GameDataSource
 import com.example.data.LiveEventDef
 import com.example.data.ManagerPlayer
@@ -21,6 +23,8 @@ import com.example.data.RivalsDivisionDef
 import com.example.data.SquadPlayer
 import com.example.data.SquadTrainingFocus
 import com.example.data.YouthProspect
+import com.example.data.fairPotentialCap
+import com.example.data.fairTrainingCoinsCost
 import com.example.data.formatEuroValue
 import com.example.data.transferWindowForMonth
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -237,22 +241,28 @@ class GameViewModel(
     }
 
     fun trainSquadPlayer(player: SquadPlayer, focus: SquadTrainingFocus, club: ClubProfile) {
-        if (focus.coinsCost > 0 && club.coins < focus.coinsCost) {
-            _statusBanner.value = "رصيد النادي لا يكفي للتدريب (${formatEuroValue(focus.coinsCost)})"
-            return
-        }
-        if (focus.gemsCost > 0 && club.gems < focus.gemsCost) {
-            _statusBanner.value = "تحتاج ${focus.gemsCost} جوهرة لتطوير ${player.name}"
+        val fairCoins = fairTrainingCoinsCost(player, focus)
+        val cap = fairPotentialCap(player)
+        if (player.ovr >= cap && focus != SquadTrainingFocus.EVOLUTION) {
+            _statusBanner.value = "${player.name} وصل لسقف التطور الواقعي ($cap OVR)! استخدم Evolution لتجاوزه"
             return
         }
         if (player.ovr >= 99) {
             _statusBanner.value = "${player.name} وصل إلى الحد الأقصى (99 OVR)!"
             return
         }
+        if (fairCoins > 0 && club.coins < fairCoins) {
+            _statusBanner.value = "رصيد النادي لا يكفي لتدريب ${player.name} (CP ${formatEuroValue(fairCoins)})"
+            return
+        }
+        if (focus.gemsCost > 0 && club.gems < focus.gemsCost) {
+            _statusBanner.value = "تحتاج ${focus.gemsCost} LP لتطوير ${player.name}"
+            return
+        }
         viewModelScope.launch {
             repository.trainSquadPlayerStats(player, focus, club)
                 .onSuccess { updated ->
-                    _statusBanner.value = "تطورت طاقات ${updated.name} إلى ${updated.ovr} OVR!"
+                    _statusBanner.value = "تطورت طاقات ${updated.name} إلى ${updated.ovr} OVR! (${focus.titleAr})"
                 }
                 .onFailure {
                     _statusBanner.value = "تعذر حفظ تدريب اللاعب"
@@ -353,26 +363,32 @@ class GameViewModel(
         isManagerLeagueMatch: Boolean = false,
         isPlayerCareerMatch: Boolean = false,
         isRivalsMatch: Boolean = false,
-        isChampionsMatch: Boolean = false
+        isChampionsMatch: Boolean = false,
+        isVsaMode: Boolean = false
     ) {
         if (_playableMatch.value != null) return
         val dashboard = (dashboardState.value as? UiState.Success)?.data
-        val starterNames = dashboard?.starters?.map { it.name }.orEmpty()
+        val starters = dashboard?.starters.orEmpty()
+        val chemBoost = UflFcHybridSystems.calculateChemistry(starters).ovrBoost
+        val effectiveHomeOvr = (homeOvr + chemBoost).coerceAtMost(99)
+        val starterNames = starters.map { it.name }
         val awayNames = Fc27Database.playersForClub(awayClub, 11).map { it.name }
         val proName = if (isPlayerCareerMatch) dashboard?.career?.playerName else null
         val players = PlayableMatchEngine.createInitialPlayers(starterNames, awayNames, proName)
 
-        val session = PlayableMatchState(
+        val baseSession = PlayableMatchState(
             titleAr = titleAr,
             homeClub = homeClub,
             awayClub = awayClub,
-            homeOvr = homeOvr,
+            homeOvr = effectiveHomeOvr,
             awayOvr = awayOvr,
             eventDef = eventDef,
             isManagerLeagueMatch = isManagerLeagueMatch,
             isPlayerCareerMatch = isPlayerCareerMatch,
             isRivalsMatch = isRivalsMatch,
             isChampionsMatch = isChampionsMatch,
+            isVsaMode = isVsaMode,
+            matchDurationSeconds = if (isVsaMode) 45f else 75f,
             proPlayerName = proName ?: "",
             players = players,
             ball = com.example.ui.gameplay.PitchBall(
@@ -384,6 +400,7 @@ class GameViewModel(
             ),
             controlledHomeIndex = 10
         )
+        val session = if (isVsaMode) PlayableMatchEngine.spawnNextVsaChance(baseSession) else baseSession
         joyX = 0f
         joyY = 0f
         sprinting = false
@@ -406,7 +423,12 @@ class GameViewModel(
 
     fun shootBall(power: Float, aimX: Float) {
         val cur = _playableMatch.value ?: return
-        _playableMatch.value = PlayableMatchEngine.performShoot(cur, power, aimX)
+        _playableMatch.value = PlayableMatchEngine.performShoot(cur, power, aimX, finesse = false)
+    }
+
+    fun finesseShootBall(aimX: Float) {
+        val cur = _playableMatch.value ?: return
+        _playableMatch.value = PlayableMatchEngine.performShoot(cur, 0.78f, aimX, finesse = true)
     }
 
     fun triggerSkillMove() {
@@ -429,6 +451,16 @@ class GameViewModel(
         _playableMatch.value = cur.copy(
             stance = stance,
             commentaryBanner = "تغيير تكتيكي: الفريق يلعب بأسلوب ${stance.titleAr}"
+        )
+    }
+
+    fun cycleFcIqTactic() {
+        val cur = _playableMatch.value ?: return
+        val tactics = FcIqTactic.entries
+        val next = tactics[(cur.fcIqTactic.ordinal + 1) % tactics.size]
+        _playableMatch.value = cur.copy(
+            fcIqTactic = next,
+            commentaryBanner = "FC IQ • تفعيل خطة ${next.titleAr} (${next.badgeEn})"
         )
     }
 

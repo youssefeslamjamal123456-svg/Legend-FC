@@ -27,22 +27,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsRun
+import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.Forward
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,9 +56,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -85,6 +90,8 @@ import com.example.ui.theme.StadiumMidnight
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 enum class ControllerLayoutMode(val titleAr: String) {
@@ -146,6 +153,8 @@ fun PlayableMatchOverlay(
     onJoystickInput: (Float, Float, Boolean, Boolean) -> Unit,
     onPass: (Boolean) -> Unit,
     onShoot: (Float, Float) -> Unit,
+    onFinesseShoot: (Float) -> Unit = {},
+    onCycleFcIq: () -> Unit = {},
     onSkill: () -> Unit,
     onTackleOrSwitch: (Boolean) -> Unit,
     onResolvePenalty: (Int) -> Unit,
@@ -157,6 +166,8 @@ fun PlayableMatchOverlay(
     val textMeasurer = rememberTextMeasurer()
     var joyX by remember { mutableFloatStateOf(0f) }
     var joyY by remember { mutableFloatStateOf(0f) }
+    var joyOriginX by remember { mutableFloatStateOf(0f) }
+    var joyOriginY by remember { mutableFloatStateOf(0f) }
     var sprintHeld by remember { mutableStateOf(false) }
     var sprintLocked by remember { mutableStateOf(false) }
     var pressingHeld by remember { mutableStateOf(false) }
@@ -216,24 +227,29 @@ fun PlayableMatchOverlay(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = StadiumCard.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(6.dp),
+                    color = StadiumMidnight.copy(alpha = 0.90f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, StadiumBorder, RoundedCornerShape(14.dp))
+                        .border(1.dp, StadiumBorder, RoundedCornerShape(6.dp))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 3.dp, height = 28.dp)
+                                .background(PitchEmerald)
+                        )
                         Column(modifier = Modifier.weight(1.1f)) {
                             Text(
                                 text = match.titleAr,
-                                fontSize = 10.sp,
-                                color = ElectricCyan,
+                                fontSize = 9.sp,
+                                color = TextSecondary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -241,14 +257,14 @@ fun PlayableMatchOverlay(
                             Text(
                                 text = "${match.homeClub} ${match.homeGoals} - ${match.awayGoals} ${match.awayClub}",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = ChampionshipGold,
+                                color = TextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        // Inline Tactical Stance Switcher
+                        // Inline Tactical Stance + FC IQ Switcher
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -257,22 +273,40 @@ fun PlayableMatchOverlay(
                                 val selected = match.stance == stance
                                 Surface(
                                     onClick = { onSetStance(stance) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (selected) PitchEmerald else StadiumMidnight.copy(alpha = 0.75f),
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = if (selected) PitchEmerald else StadiumCard,
                                     modifier = Modifier.border(
                                         1.dp,
                                         if (selected) PitchEmerald else StadiumBorder,
-                                        RoundedCornerShape(8.dp)
+                                        RoundedCornerShape(4.dp)
                                     )
                                 ) {
                                     Text(
                                         text = stance.titleAr,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = if (selected) StadiumMidnight else TextSecondary,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
                                 }
+                            }
+
+                            // FC 27 Live FC IQ Tactic Switcher Pill
+                            Surface(
+                                onClick = onCycleFcIq,
+                                shape = RoundedCornerShape(4.dp),
+                                color = ElectricCyan.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .border(1.dp, ElectricCyan.copy(alpha = 0.65f), RoundedCornerShape(4.dp))
+                                    .testTag("btn_fciq_tactic")
+                            ) {
+                                Text(
+                                    text = "IQ: ${match.fcIqTactic.titleAr}",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = ElectricCyan,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                )
                             }
                         }
 
@@ -282,16 +316,16 @@ fun PlayableMatchOverlay(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(PitchEmerald.copy(alpha = 0.2f))
-                                    .padding(horizontal = 7.dp, vertical = 4.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(PitchEmerald)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = if (match.finished) "FT" else "${match.displayMinute}'",
                                     fontFamily = OutfitFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.sp,
-                                    color = PitchEmerald
+                                    color = StadiumMidnight
                                 )
                             }
 
@@ -378,22 +412,68 @@ fun PlayableMatchOverlay(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(50))
-                        .background(StadiumMidnight.copy(alpha = 0.72f))
-                        .padding(horizontal = 12.dp, vertical = 2.dp)
+                Row(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = match.commentaryBanner,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElectricCyan,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
+                    if (match.isVsaMode && !match.vsaChanceLabel.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(ChampionshipGold)
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .testTag("vsa_chance_badge")
+                        ) {
+                            Text(
+                                text = "VSA • ${match.vsaChanceLabel}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = StadiumMidnight
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(StadiumMidnight.copy(alpha = 0.72f))
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = match.commentaryBanner,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ElectricCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                // Active PlayStyle+ floating chip
+                AnimatedVisibility(
+                    visible = !match.activePlayStyle.isNullOrBlank(),
+                    enter = scaleIn(),
+                    exit = scaleOut(),
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(PitchEmerald)
+                            .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 10.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = match.activePlayStyle ?: "",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.sp,
+                            color = StadiumMidnight
+                        )
+                    }
                 }
             }
 
@@ -404,9 +484,9 @@ fun PlayableMatchOverlay(
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 10.dp)
                         .size(width = 56.dp, height = 74.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(StadiumMidnight.copy(alpha = 0.74f))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(StadiumMidnight.copy(alpha = 0.80f))
+                        .border(1.dp, PitchEmerald.copy(alpha = 0.55f), RoundedCornerShape(4.dp))
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val rw = size.width
@@ -430,35 +510,93 @@ fun PlayableMatchOverlay(
                 }
             }
 
-            // Shot Power Meter when charging
+            // Shot Power Meter with Green Timed Finishing Sweet Spot (70% - 88%)
             if (chargingShot) {
+                val inGreenZone = shotPower in 0.70f..0.88f
+                val overcharged = shotPower > 0.94f
+                val barColor = when {
+                    overcharged -> ErrorCrimson
+                    inGreenZone -> Color(0xFF00E676)
+                    shotPower > 0.52f -> ChampionshipGold
+                    else -> PitchEmerald
+                }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = StadiumMidnight.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = StadiumMidnight.copy(alpha = 0.92f),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 92.dp)
-                        .widthIn(max = 250.dp)
+                        .padding(bottom = 94.dp)
+                        .widthIn(max = 270.dp)
                         .fillMaxWidth()
-                        .border(1.dp, StadiumBorder, RoundedCornerShape(10.dp))
+                        .border(1.2.dp, if (inGreenZone) Color(0xFF00E676) else StadiumBorder, RoundedCornerShape(8.dp))
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text(
-                            text = "قوة التسديدة: ${(shotPower * 100).toInt()}%",
-                            fontFamily = OutfitFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = if (shotPower > 0.93f) ErrorCrimson else if (shotPower > 0.56f) ChampionshipGold else PitchEmerald
-                        )
-                        LinearProgressIndicator(
-                            progress = { shotPower },
-                            color = if (shotPower > 0.93f) ErrorCrimson else if (shotPower > 0.56f) ChampionshipGold else PitchEmerald,
-                            trackColor = StadiumCardElevated,
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = when {
+                                    inGreenZone -> "GREEN TIMED! ${(shotPower * 100).toInt()}%"
+                                    overcharged -> "عالية جداً! ${(shotPower * 100).toInt()}%"
+                                    else -> "قوة التسديدة: ${(shotPower * 100).toInt()}%"
+                                },
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                color = barColor
+                            )
+                            Text(
+                                text = "GREEN ZONE • 70-88%",
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 8.sp,
+                                color = Color(0xFF00E676)
+                            )
+                        }
+                        Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                        )
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                        ) {
+                            val w = size.width
+                            val h = size.height
+                            // Track
+                            drawRoundRect(
+                                color = StadiumCardElevated,
+                                size = Size(w, h),
+                                cornerRadius = CornerRadius(h / 2f, h / 2f)
+                            )
+                            // Green Sweet Spot zone (70% to 88%)
+                            drawRect(
+                                color = Color(0xFF00E676).copy(alpha = 0.35f),
+                                topLeft = Offset(w * 0.70f, 0f),
+                                size = Size(w * 0.18f, h)
+                            )
+                            // Red Overcharge zone (94% to 100%)
+                            drawRect(
+                                color = ErrorCrimson.copy(alpha = 0.35f),
+                                topLeft = Offset(w * 0.94f, 0f),
+                                size = Size(w * 0.06f, h)
+                            )
+                            // Active Charge Fill
+                            drawRoundRect(
+                                color = barColor,
+                                size = Size((w * shotPower).coerceAtLeast(4f), h),
+                                cornerRadius = CornerRadius(h / 2f, h / 2f)
+                            )
+                            // Sweet spot border markers
+                            drawLine(Color.White.copy(alpha = 0.85f), Offset(w * 0.70f, 0f), Offset(w * 0.70f, h), 2f)
+                            drawLine(Color.White.copy(alpha = 0.85f), Offset(w * 0.88f, 0f), Offset(w * 0.88f, h), 2f)
+                            // Glowing needle indicator
+                            val needleX = (w * shotPower).coerceIn(2f, w - 2f)
+                            drawLine(Color.White, Offset(needleX, 0f), Offset(needleX, h), 4f)
+                        }
                     }
                 }
             }
@@ -469,7 +607,7 @@ fun PlayableMatchOverlay(
                 val geom = geometryFor(layoutMode)
                 val isLefty = layoutMode == ControllerLayoutMode.LEFTY_MIRROR
 
-                // 1) Responsive Virtual Analog Joystick (Instant Touch Down + Continuous Drag)
+                // 1) Magnetic Floating 360° Virtual Analog Joystick + Directional Arrow Wedge
                 Box(
                     modifier = Modifier
                         .align(if (isLefty) Alignment.BottomEnd else Alignment.BottomStart)
@@ -490,19 +628,26 @@ fun PlayableMatchOverlay(
                         )
                         .border(
                             width = if (activeSprint) 2.5.dp else 1.8.dp,
-                            color = if (activeSprint) ChampionshipGold.copy(alpha = 0.85f) else ElectricCyan.copy(alpha = 0.55f),
+                            color = if (activeSprint) PitchEmerald.copy(alpha = 0.95f) else ElectricCyan.copy(alpha = 0.55f),
                             shape = CircleShape
                         )
                         .pointerInput(geom.joySize) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 down.consume()
-                                val center = Offset(size.width / 2f, size.height / 2f)
-                                val maxR = (size.width * 0.42f).coerceAtLeast(1f)
+                                val defaultCenter = Offset(size.width / 2f, size.height / 2f)
+                                val maxShift = size.width * 0.14f
+                                val anchor = Offset(
+                                    (down.position.x).coerceIn(defaultCenter.x - maxShift, defaultCenter.x + maxShift),
+                                    (down.position.y).coerceIn(defaultCenter.y - maxShift, defaultCenter.y + maxShift)
+                                )
+                                joyOriginX = anchor.x - defaultCenter.x
+                                joyOriginY = anchor.y - defaultCenter.y
+                                val maxR = (size.width * 0.36f).coerceAtLeast(1f)
 
                                 fun updateFromPos(pos: Offset) {
-                                    val dx = pos.x - center.x
-                                    val dy = pos.y - center.y
+                                    val dx = pos.x - anchor.x
+                                    val dy = pos.y - anchor.y
                                     val dist = hypot(dx, dy)
                                     if (dist < 4f) {
                                         joyX = 0f
@@ -527,32 +672,59 @@ fun PlayableMatchOverlay(
                                 }
                                 joyX = 0f
                                 joyY = 0f
+                                joyOriginX = 0f
+                                joyOriginY = 0f
                             }
                         }
                         .testTag("virtual_joystick"),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val radius = size.minDimension * 0.46f
-                        // Inner guide cross & sprint ring
+                        val cx = size.width / 2f + joyOriginX
+                        val cy = size.height / 2f + joyOriginY
+                        val radius = size.minDimension * 0.44f
+                        val accent = if (activeSprint) PitchEmerald else ElectricCyan
+                        val mag = hypot(joyX, joyY)
+
+                        // Glowing outer sprint ring
+                        if (activeSprint) {
+                            drawCircle(
+                                color = PitchEmerald.copy(alpha = 0.25f),
+                                radius = size.minDimension * 0.48f,
+                                center = Offset(size.width / 2f, size.height / 2f),
+                                style = Stroke(width = 5f)
+                            )
+                        }
+                        // Inner guide ring
                         drawCircle(
-                            color = (if (activeSprint) ChampionshipGold else ElectricCyan).copy(alpha = 0.16f),
+                            color = accent.copy(alpha = 0.22f),
                             radius = radius * 0.62f,
                             center = Offset(cx, cy),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f)
+                            style = Stroke(width = 2f)
                         )
-                        val knobX = cx + joyX * (size.width * 0.34f)
-                        val knobY = cy + joyY * (size.height * 0.34f)
-                        val accent = if (activeSprint) ChampionshipGold else ElectricCyan
+                        // Directional Neon Chevron / Arrow Wedge pointing in stick direction
+                        if (mag > 0.14f) {
+                            val angleDeg = (atan2(joyY.toDouble(), joyX.toDouble()) * 180.0 / PI).toFloat()
+                            rotate(degrees = angleDeg, pivot = Offset(cx, cy)) {
+                                val arrowPath = Path().apply {
+                                    moveTo(cx + radius * 0.94f, cy)
+                                    lineTo(cx + radius * 0.60f, cy - 12f)
+                                    lineTo(cx + radius * 0.68f, cy)
+                                    lineTo(cx + radius * 0.60f, cy + 12f)
+                                    close()
+                                }
+                                drawPath(arrowPath, color = accent.copy(alpha = 0.92f))
+                            }
+                        }
+                        val knobX = cx + joyX * (size.width * 0.30f)
+                        val knobY = cy + joyY * (size.height * 0.30f)
                         drawCircle(
                             color = accent.copy(alpha = 0.28f),
                             radius = 34f,
                             center = Offset(knobX, knobY)
                         )
                         drawCircle(
-                            color = accent.copy(alpha = 0.94f),
+                            color = accent.copy(alpha = 0.95f),
                             radius = 22f,
                             center = Offset(knobX, knobY)
                         )
@@ -668,7 +840,7 @@ fun PlayableMatchOverlay(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = if (homeHasBall) Icons.Filled.Forward else Icons.Filled.DirectionsRun,
+                                imageVector = if (homeHasBall) Icons.AutoMirrored.Filled.Forward else Icons.AutoMirrored.Filled.DirectionsRun,
                                 contentDescription = if (homeHasBall) "تمرير" else "ضغط",
                                 tint = if (homeHasBall || pressingHeld) StadiumMidnight else TextPrimary,
                                 modifier = Modifier.size(18.dp)
@@ -724,7 +896,7 @@ fun PlayableMatchOverlay(
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(
-                                imageVector = Icons.Filled.DirectionsRun,
+                                imageVector = Icons.AutoMirrored.Filled.DirectionsRun,
                                 contentDescription = "سبرينت",
                                 tint = if (activeSprint) StadiumMidnight else ChampionshipGold,
                                 modifier = Modifier.size(17.dp)
@@ -751,6 +923,39 @@ fun PlayableMatchOverlay(
                             if (homeHasBall) onSkill() else onTackleOrSwitch(false)
                         }
                     )
+
+                    // F) DEDICATED R2 FINESSE SHOT (Visible when attacking)
+                    if (homeHasBall) {
+                        Surface(
+                            onClick = { onFinesseShoot(joyX) },
+                            shape = RoundedCornerShape(50),
+                            color = ChampionshipGold.copy(alpha = 0.90f),
+                            modifier = Modifier
+                                .offset(x = if (isLefty) 130.dp else 8.dp, y = 24.dp)
+                                .height(48.dp)
+                                .border(1.5.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(50))
+                                .testTag("btn_finesse")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.TrendingUp,
+                                    contentDescription = "تسديدة مقوّسة",
+                                    tint = StadiumMidnight,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "R2 مقوّسة",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.sp,
+                                    color = StadiumMidnight
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -852,6 +1057,8 @@ fun PlayableMatchOverlay(
                             StatCompareRow("التسديدات (على المرمى)", "${match.stats.homeShots} (${match.stats.homeShotsOnTarget})", "${match.stats.awayShots}")
                             StatCompareRow("التمريرات / المهارات", "${match.stats.passesCompleted} / ${match.stats.skillsPerformed}", "-")
                             StatCompareRow("الافتكاكات الناجحة", "${match.stats.tacklesWon}", "-")
+                            StatCompareRow("خبرة UFL / السمعة", "XP +${match.xpEarned}", "RP +${match.rpEarned}")
+                            StatCompareRow("تكتيك FC IQ", match.fcIqTactic.titleAr, match.fcIqTactic.badgeEn)
 
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(

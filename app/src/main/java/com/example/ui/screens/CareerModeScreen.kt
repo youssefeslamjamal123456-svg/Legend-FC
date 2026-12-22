@@ -25,7 +25,7 @@ import com.example.data.YouthProspect
 import com.example.ui.GameDashboardData
 import com.example.ui.NegotiationState
 import com.example.ui.SquadRole
-import com.example.ui.theme.ChampionshipGold
+import com.example.ui.theme.PitchEmerald
 import com.example.ui.theme.StadiumMidnight
 import com.example.ui.theme.StadiumSurface
 
@@ -67,11 +67,11 @@ fun CareerModeScreen(
         TabRow(
             selectedTabIndex = selectedMode,
             containerColor = StadiumSurface,
-            contentColor = ChampionshipGold,
+            contentColor = PitchEmerald,
             indicator = { tabPositions ->
                 SecondaryIndicator(
                     modifier = Modifier.tabIndicatorOffset(tabPositions[selectedMode]),
-                    color = ChampionshipGold
+                    color = PitchEmerald
                 )
             }
         ) {

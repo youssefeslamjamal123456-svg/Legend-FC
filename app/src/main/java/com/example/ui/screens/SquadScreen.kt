@@ -62,6 +62,9 @@ import com.example.data.FootballCatalog
 import com.example.data.Formation
 import com.example.data.SquadPlayer
 import com.example.data.SquadTrainingFocus
+import com.example.data.UflFcHybridSystems
+import com.example.data.fairPotentialCap
+import com.example.data.fairTrainingCoinsCost
 import com.example.data.formatEuroValue
 import com.example.ui.GameDashboardData
 import com.example.ui.components.ClubCrestBadge
@@ -100,6 +103,14 @@ fun SquadScreen(
         data.squad.firstOrNull { it.id == inspectedPlayerId }
     }
 
+    val clubValuation = data.squad.sumOf { it.marketValueEur }
+    val repReport = remember(data.club, data.starters) {
+        UflFcHybridSystems.calculateReputation(data.club, data.starters)
+    }
+    val chemReport = remember(data.starters) {
+        UflFcHybridSystems.calculateChemistry(data.starters)
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -107,7 +118,6 @@ fun SquadScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        val clubValuation = data.squad.sumOf { it.marketValueEur }
         item {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val isWide = maxWidth >= 560.dp
@@ -115,15 +125,26 @@ fun SquadScreen(
                     Box(
                         modifier = pitchModifier
                             .height(if (isWide) 304.dp else 360.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .background(Brush.verticalGradient(listOf(PitchTurfLight, PitchTurfDark)))
-                            .border(2.dp, PitchEmerald.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                            .border(1.5.dp, PitchEmerald.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
-                            val lineColor = Color.White.copy(alpha = 0.22f)
-                            val stroke = Stroke(width = 3f)
+                            val stripes = 8
+                            val sh = size.height / stripes
+                            for (i in 0 until stripes) {
+                                if (i % 2 == 0) {
+                                    drawRect(
+                                        color = Color.White.copy(alpha = 0.03f),
+                                        topLeft = Offset(0f, i * sh),
+                                        size = Size(size.width, sh)
+                                    )
+                                }
+                            }
+                            val lineColor = Color.White.copy(alpha = 0.28f)
+                            val stroke = Stroke(width = 2.5f)
                             drawRect(color = lineColor, topLeft = Offset(20f, 20f), size = Size(size.width - 40f, size.height - 40f), style = stroke)
-                            drawLine(color = lineColor, start = Offset(20f, size.height / 2f), end = Offset(size.width - 20f, size.height / 2f), strokeWidth = 3f)
+                            drawLine(color = lineColor, start = Offset(20f, size.height / 2f), end = Offset(size.width - 20f, size.height / 2f), strokeWidth = 2.5f)
                             drawCircle(color = lineColor, radius = 52f, center = Offset(size.width / 2f, size.height / 2f), style = stroke)
                             drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, 20f), size = Size(size.width * 0.52f, 56f), style = stroke)
                             drawRect(color = lineColor, topLeft = Offset(size.width * 0.24f, size.height - 76f), size = Size(size.width * 0.52f, 56f), style = stroke)
@@ -218,24 +239,104 @@ fun SquadScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("الألتيميت تيم • التشكيلة والتطوير", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                                Text("قيمة النادي: ${formatEuroValue(clubValuation)}", style = MaterialTheme.typography.bodyMedium, color = PitchEmerald)
+                                Text("إدارة النادي والتشكيلة", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
+                                Text("قيمة النادي: CP ${formatEuroValue(clubValuation)}", style = MaterialTheme.typography.bodyMedium, color = PitchEmerald)
                             }
                             Text(
                                 text = "OVR ${data.clubOvr}",
                                 fontFamily = OutfitFontFamily,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 22.sp,
-                                color = ChampionshipGold
+                                color = PitchEmerald
                             )
                         }
 
+                        // UFL Fair-Cap RP + FC 27 Chemistry 0..33 Strip
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = StadiumCard,
+                                modifier = Modifier
+                                    .weight(1.2f)
+                                    .border(
+                                        1.dp,
+                                        if (repReport.withinFairCap) PitchEmerald.copy(alpha = 0.55f) else ChampionshipGold.copy(alpha = 0.7f),
+                                        RoundedCornerShape(8.dp)
+                                    )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "UFL RP • ${repReport.divisionTitleAr}",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${repReport.rpUsed / 1000}K / ${repReport.rpCap / 1000}K RP",
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp,
+                                        color = if (repReport.withinFairCap) PitchEmerald else ChampionshipGold
+                                    )
+                                    LinearProgressIndicator(
+                                        progress = { (repReport.rpUsed.toFloat() / repReport.rpCap.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                                        color = if (repReport.withinFairCap) PitchEmerald else ChampionshipGold,
+                                        trackColor = StadiumCardElevated,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = StadiumCard,
+                                modifier = Modifier
+                                    .weight(0.95f)
+                                    .border(1.dp, ElectricCyan.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        text = "تناغم FC 27",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextSecondary
+                                    )
+                                    Text(
+                                        text = "${chemReport.totalChemistry}/33 (+${chemReport.ovrBoost} OVR)",
+                                        fontFamily = OutfitFontFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 13.sp,
+                                        color = ElectricCyan
+                                    )
+                                    Text(
+                                        text = "نادي ${chemReport.clubLinks} • جنسية ${chemReport.nationLinks}",
+                                        fontSize = 9.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             color = StadiumCard,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .border(1.dp, StadiumBorder, RoundedCornerShape(16.dp))
+                                .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
@@ -315,11 +416,11 @@ fun SquadScreen(
             items(reserves, key = { it.id }) { player ->
                 val bio = FootballCatalog.getBio(player.name)
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = StadiumCard,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, StadiumBorder, RoundedCornerShape(16.dp))
+                        .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
                         .clickable {
                             inspectedPlayerId = player.id
                             inspectedSlotIndex = -1
@@ -473,6 +574,24 @@ fun SquadScreen(
             ) {
                 FutPlayerCard(player = p, modifier = Modifier.width(200.dp))
 
+                val xpLevel = remember(p, data.club.clubMatchesPlayed) {
+                    UflFcHybridSystems.playerXpLevel(p, data.club.clubMatchesPlayed)
+                }
+                val rpCost = remember(p) { UflFcHybridSystems.playerRpCost(p) }
+                val perkLabel = remember(p) { UflFcHybridSystems.playerPerkLabel(p) }
+                val potCap = remember(p) { fairPotentialCap(p) }
+
+                // UFL/FC Player Progression Header Strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ProgressionMiniBadge("المستوى", "LV $xpLevel", PitchEmerald, Modifier.weight(1f))
+                    ProgressionMiniBadge("سقف التطور", "POT $potCap", ElectricCyan, Modifier.weight(1f))
+                    ProgressionMiniBadge("التكلفة", "${rpCost / 1000}K RP", ChampionshipGold, Modifier.weight(1f))
+                    ProgressionMiniBadge("الميزة", perkLabel, PitchEmerald, Modifier.weight(1.1f))
+                }
+
                 // Birth Date, Age, Retirement Status & Real FC 27 PlayStyles
                 val fc27Meta = remember(p.name) { Fc27Database.findByName(p.name) }
                 Surface(
@@ -552,21 +671,40 @@ fun SquadScreen(
                     StatProgressBar("القوة البدنية (PHY)", p.phy, ChampionshipGold)
                 }
 
-                // Player Training / Evolution Options
+                // Realistic & Fair 5-Program Player Development Panel
+                val capLimit = fairPotentialCap(p)
+                val atBaseCap = p.ovr >= capLimit
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("تطوير اللاعب والتدريب الخاص", style = MaterialTheme.typography.titleMedium, color = ChampionshipGold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("التطوير الواقعي والعادل (5 برامج)", style = MaterialTheme.typography.titleMedium, color = ChampionshipGold)
+                        Text(
+                            text = if (atBaseCap) "بلغ السقف — Evolution متاح" else "${p.ovr} / $capLimit",
+                            fontFamily = OutfitFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            color = if (atBaseCap) ElectricCyan else PitchEmerald
+                        )
+                    }
                     SquadTrainingFocus.entries.forEach { focus ->
-                        val costLabel = if (focus.coinsCost > 0) formatEuroValue(focus.coinsCost) else "${focus.gemsCost} جوهرة"
+                        val dynamicCoins = fairTrainingCoinsCost(p, focus)
+                        val isEvo = focus == SquadTrainingFocus.EVOLUTION
+                        val costLabel = if (dynamicCoins > 0) "CP ${formatEuroValue(dynamicCoins)}" else "${focus.gemsCost} LP"
+                        val enabled = if (isEvo) p.ovr < 99 else p.ovr < capLimit
                         Button(
                             onClick = { onTrainPlayer(p, focus) },
-                            enabled = p.ovr < 99,
+                            enabled = enabled,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (focus == SquadTrainingFocus.EVOLUTION) ElectricCyan else StadiumCardElevated,
-                                contentColor = if (focus == SquadTrainingFocus.EVOLUTION) StadiumMidnight else TextPrimary
+                                containerColor = if (isEvo) ElectricCyan else StadiumCardElevated,
+                                contentColor = if (isEvo) StadiumMidnight else TextPrimary
                             ),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("train_squad_${focus.name}")
@@ -578,9 +716,9 @@ fun SquadScreen(
                             ) {
                                 Column {
                                     Text(focus.titleAr, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                    Text(focus.subtitleAr, fontSize = 11.sp)
+                                    Text(focus.subtitleAr, fontSize = 10.sp)
                                 }
-                                Text(costLabel, fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold)
+                                Text(costLabel, fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -612,6 +750,35 @@ fun SquadScreen(
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun ProgressionMiniBadge(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = StadiumMidnight,
+        modifier = modifier.border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, fontSize = 8.sp, color = TextSecondary, maxLines = 1)
+            Text(
+                text = value,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 11.sp,
+                color = accent,
+                maxLines = 1
+            )
         }
     }
 }

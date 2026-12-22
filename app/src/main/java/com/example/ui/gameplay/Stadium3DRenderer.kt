@@ -194,10 +194,10 @@ fun DrawScope.drawStadium3DMatch(
         }
     }
 
-    // 1. Night Stadium Sky + Ambient Arena Glow
+    // 1. UFL Obsidian Night Stadium Sky + Subtle Volt-Lime Arena Glow
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFF030714), Color(0xFF0A1633), Color(0xFF0E233A))
+            listOf(Color(0xFF030406), Color(0xFF070A0E), Color(0xFF0B1310))
         )
     )
 
@@ -210,7 +210,7 @@ fun DrawScope.drawStadium3DMatch(
             Vec3(48f, -0.05f, 66f),
             Vec3(-48f, -0.05f, 66f)
         ),
-        Color(0xFF092218)
+        Color(0xFF07150E)
     )
 
     // 3. 3D Stadium Stands & Floodlights
@@ -296,22 +296,24 @@ private fun DrawScope.drawStadiumStandsAndFloodlights(cam: Camera3D) {
     drawQuad3D(
         cam,
         listOf(Vec3(-44f, 1.2f, -58f), Vec3(44f, 1.2f, -58f), Vec3(48f, 12.5f, -68f), Vec3(-48f, 12.5f, -68f)),
-        Color(0xFF13203A)
+        Color(0xFF0C1014)
     )
+    drawLine3D(cam, Vec3(-46f, 6.8f, -63f), Vec3(46f, 6.8f, -63f), PitchEmerald.copy(alpha = 0.72f), 2.2f)
     drawQuad3D(
         cam,
         listOf(Vec3(-48f, 13.5f, -68f), Vec3(48f, 13.5f, -68f), Vec3(44f, 15.2f, -60f), Vec3(-44f, 15.2f, -60f)),
-        Color(0xFF1E293B)
+        Color(0xFF14191F)
     )
+    drawLine3D(cam, Vec3(-44f, 13.6f, -60f), Vec3(44f, 13.6f, -60f), PitchEmerald.copy(alpha = 0.85f), 2.6f)
     drawQuad3D(
         cam,
         listOf(Vec3(-39f, 1.2f, -58f), Vec3(-39f, 1.2f, 58f), Vec3(-48f, 12f, 62f), Vec3(-48f, 12f, -62f)),
-        Color(0xFF101B33)
+        Color(0xFF0A0E12)
     )
     drawQuad3D(
         cam,
         listOf(Vec3(39f, 1.2f, 58f), Vec3(39f, 1.2f, -58f), Vec3(48f, 12f, -62f), Vec3(48f, 12f, 62f)),
-        Color(0xFF101B33)
+        Color(0xFF0A0E12)
     )
 
     val crowdColors = listOf(ElectricCyan, ChampionshipGold, PitchEmerald, Color.White, ErrorCrimson)
@@ -342,7 +344,7 @@ private fun DrawScope.drawStadiumStandsAndFloodlights(cam: Camera3D) {
         val glowR = (7.5f * topPt.scale).coerceIn(18f, 90f)
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color.White.copy(alpha = 0.55f), ElectricCyan.copy(alpha = 0.14f), Color.Transparent),
+                listOf(Color.White.copy(alpha = 0.62f), PitchEmerald.copy(alpha = 0.16f), Color.Transparent),
                 center = Offset(topPt.sx, topPt.sy),
                 radius = glowR
             ),
@@ -363,30 +365,30 @@ private fun DrawScope.drawLedBoards3D(cam: Camera3D) {
     drawQuad3D(
         cam,
         listOf(Vec3(-35f, 0f, -55.8f), Vec3(-9.5f, 0f, -55.8f), Vec3(-9.5f, 1.15f, -55.8f), Vec3(-35f, 1.15f, -55.8f)),
-        Color(0xFF0A2A3B)
+        Color(0xFF0C1014)
     )
-    drawLine3D(cam, Vec3(-35f, 1.15f, -55.8f), Vec3(-9.5f, 1.15f, -55.8f), ElectricCyan, 2.5f)
+    drawLine3D(cam, Vec3(-35f, 1.15f, -55.8f), Vec3(-9.5f, 1.15f, -55.8f), PitchEmerald, 2.8f)
 
     drawQuad3D(
         cam,
         listOf(Vec3(9.5f, 0f, -55.8f), Vec3(35f, 0f, -55.8f), Vec3(35f, 1.15f, -55.8f), Vec3(9.5f, 1.15f, -55.8f)),
-        Color(0xFF0A2A3B)
+        Color(0xFF0C1014)
     )
-    drawLine3D(cam, Vec3(9.5f, 1.15f, -55.8f), Vec3(35f, 1.15f, -55.8f), ChampionshipGold, 2.5f)
+    drawLine3D(cam, Vec3(9.5f, 1.15f, -55.8f), Vec3(35f, 1.15f, -55.8f), PitchEmerald, 2.8f)
 
     drawQuad3D(
         cam,
         listOf(Vec3(-36.5f, 0f, -55f), Vec3(-36.5f, 0f, 55f), Vec3(-36.5f, 1.15f, 55f), Vec3(-36.5f, 1.15f, -55f)),
-        Color(0xFF0B2524)
+        Color(0xFF0A0F0E)
     )
-    drawLine3D(cam, Vec3(-36.5f, 1.15f, -55f), Vec3(-36.5f, 1.15f, 55f), PitchEmerald, 2.5f)
+    drawLine3D(cam, Vec3(-36.5f, 1.15f, -55f), Vec3(-36.5f, 1.15f, 55f), PitchEmerald.copy(alpha = 0.85f), 2.5f)
 
     drawQuad3D(
         cam,
         listOf(Vec3(36.5f, 0f, 55f), Vec3(36.5f, 0f, -55f), Vec3(36.5f, 1.15f, -55f), Vec3(36.5f, 1.15f, 55f)),
-        Color(0xFF0B2524)
+        Color(0xFF0A0F0E)
     )
-    drawLine3D(cam, Vec3(36.5f, 1.15f, -55f), Vec3(36.5f, 1.15f, 55f), PitchEmerald, 2.5f)
+    drawLine3D(cam, Vec3(36.5f, 1.15f, -55f), Vec3(36.5f, 1.15f, 55f), PitchEmerald.copy(alpha = 0.85f), 2.5f)
 }
 
 private fun DrawScope.drawPitchLines3D(cam: Camera3D) {

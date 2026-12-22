@@ -340,11 +340,9 @@ class LocalGameRepository(context: Context) : GameDataSource {
         club: ClubProfile
     ): Result<SquadPlayer> = mutex.withLock {
         val currentClub = clubFlow.value ?: club
-        val deltas = when (focus) {
-            SquadTrainingFocus.ATTACK -> intArrayOf(2, 2, 0, 1, 0, 0, 1)
-            SquadTrainingFocus.TACTICAL -> intArrayOf(0, 0, 2, 0, 2, 1, 1)
-            SquadTrainingFocus.EVOLUTION -> intArrayOf(2, 2, 2, 2, 2, 2, 2)
-        }
+        val deltas = focus.statDeltas
+        val cap = if (focus == SquadTrainingFocus.EVOLUTION) (player.ovr + 2).coerceAtMost(99) else fairPotentialCap(player)
+        val fairCoins = fairTrainingCoinsCost(player, focus)
         val updatedPlayer = player.copy(
             pac = (player.pac + deltas[0]).coerceIn(1, 99),
             sho = (player.sho + deltas[1]).coerceIn(1, 99),
@@ -352,12 +350,12 @@ class LocalGameRepository(context: Context) : GameDataSource {
             dri = (player.dri + deltas[3]).coerceIn(1, 99),
             def = (player.def + deltas[4]).coerceIn(1, 99),
             phy = (player.phy + deltas[5]).coerceIn(1, 99),
-            ovr = (player.ovr + deltas[6]).coerceIn(40, 99),
+            ovr = (player.ovr + deltas[6]).coerceIn(40, cap),
             marketValueEur = (player.marketValueEur + (deltas[6] * 3_500_000L)).coerceAtLeast(1_000_000L)
         )
         squadFlow.value = squadFlow.value.map { if (it.id == player.id) updatedPlayer else it }
         clubFlow.value = currentClub.copy(
-            coins = (currentClub.coins - focus.coinsCost).coerceIn(0L, 999_000_000L),
+            coins = (currentClub.coins - fairCoins).coerceIn(0L, 999_000_000L),
             gems = (currentClub.gems - focus.gemsCost).coerceIn(0L, 9_999_999L)
         )
         saveToPrefs()

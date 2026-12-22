@@ -48,11 +48,38 @@ enum class SquadTrainingFocus(
     val titleAr: String,
     val subtitleAr: String,
     val coinsCost: Long,
-    val gemsCost: Long
+    val gemsCost: Long,
+    val statDeltas: IntArray // PAC, SHO, PAS, DRI, DEF, PHY, OVR
 ) {
-    ATTACK("تطوير هجومي", "+2 سرعة، +2 تسديد، +1 مراوغة", 4_000_000L, 0L),
-    TACTICAL("تطوير تكتيكي", "+2 تمرير، +2 دفاع، +1 بدني", 4_000_000L, 0L),
-    EVOLUTION("تطوير خارق Evolution", "+2 جميع الطاقات و+2 OVR", 0L, 250L)
+    FINISHING("تسديد وإنهاء", "+2 SHO • +1 DRI • +1 OVR", 3_500_000L, 0L, intArrayOf(0, 2, 0, 1, 0, 0, 1)),
+    PACE_DRIBBLE("سرعة ومراوغة", "+2 PAC • +2 DRI • +1 OVR", 3_500_000L, 0L, intArrayOf(2, 0, 0, 2, 0, 0, 1)),
+    PLAYMAKING("تمرير ورؤية", "+2 PAS • +1 DRI • +1 OVR", 3_200_000L, 0L, intArrayOf(0, 0, 2, 1, 0, 0, 1)),
+    DEFENSE_PHY("دفاع وصلابة", "+2 DEF • +2 PHY • +1 OVR", 3_200_000L, 0L, intArrayOf(0, 0, 0, 0, 2, 2, 1)),
+    EVOLUTION("تطوير خارق Evolution", "+2 جميع الطاقات • +2 OVR", 0L, 280L, intArrayOf(2, 2, 2, 2, 2, 2, 2))
+}
+
+/**
+ * Fair UFL/FC-inspired cost scaling: higher-rated stars require progressively
+ * more Club Points (CP) to improve, preventing unrealistic cheap 99-OVR spam.
+ */
+fun fairTrainingCoinsCost(player: SquadPlayer, focus: SquadTrainingFocus): Long {
+    if (focus.coinsCost <= 0L) return 0L
+    val tierMultiplier = when {
+        player.ovr >= 91 -> 3.2
+        player.ovr >= 86 -> 2.2
+        player.ovr >= 80 -> 1.5
+        else -> 1.0
+    }
+    return ((focus.coinsCost * tierMultiplier) / 100_000L).toLong() * 100_000L
+}
+
+/**
+ * Realistic potential ceiling: lets players exceed their base potential slightly
+ * through dedicated training without allowing every bronze/silver card to hit 99 easily.
+ */
+fun fairPotentialCap(player: SquadPlayer): Int {
+    val baseCap = maxOf(player.pot, player.ovr + 4)
+    return baseCap.coerceIn(player.ovr, 99)
 }
 
 data class PlayerBio(

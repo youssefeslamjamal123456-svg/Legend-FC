@@ -1,5 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,6 +41,7 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,6 +59,7 @@ import androidx.compose.material3.TabRowDefaults.SecondaryIndicator
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +68,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -66,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.example.R
 import com.example.data.ClubProfile
 import com.example.data.Fc27Database
@@ -170,24 +187,24 @@ fun PacksScreen(
         TabRow(
             selectedTabIndex = selectedTab,
             containerColor = StadiumSurface,
-            contentColor = ChampionshipGold,
+            contentColor = PitchEmerald,
             indicator = { tabPositions ->
                 SecondaryIndicator(
                     modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                    color = ChampionshipGold
+                    color = PitchEmerald
                 )
             }
         ) {
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("سوق الانتقالات (DLS / FIFA)", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("سوق الانتقالات (CP)", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("store_tab_market")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("الباكات وعقود eFootball", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("الباكات والـ Boosters", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("store_tab_packs")
             )
         }
@@ -686,85 +703,314 @@ fun PacksScreen(
     }
 
     if (packReveal != null) {
-        Dialog(
-            onDismissRequest = onDismissReveal,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = StadiumCard,
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .border(2.dp, ChampionshipGold, RoundedCornerShape(24.dp))
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(ChampionshipGold.copy(alpha = 0.2f), StadiumMidnight)
-                            )
+        CinematicWalkoutOverlay(
+            packReveal = packReveal,
+            onDismissReveal = onDismissReveal
+        )
+    }
+}
+
+@Composable
+private fun CinematicWalkoutOverlay(
+    packReveal: PackRevealState,
+    onDismissReveal: () -> Unit
+) {
+    val topStar = remember(packReveal) {
+        packReveal.players.maxByOrNull { it.ovr } ?: packReveal.players.firstOrNull()
+    }
+    val remaining = remember(packReveal, topStar) {
+        if (topStar == null) emptyList() else packReveal.players.filterNot { it === topStar }
+    }
+    val tierColor = when (topStar?.rarity) {
+        PlayerRarity.ICON -> Color(0xFFFFF3C4)
+        PlayerRarity.HERO -> Color(0xFFFF6D00)
+        PlayerRarity.TOTW -> ElectricCyan
+        else -> ChampionshipGold
+    }
+    val tierLabel = when (topStar?.rarity) {
+        PlayerRarity.ICON -> "ICON WALKOUT • أسطورة"
+        PlayerRarity.HERO -> "HERO WALKOUT • بطل"
+        PlayerRarity.TOTW -> "TEAM OF THE WEEK • نجوم الأسبوع"
+        else -> "STAR WALKOUT • ${packReveal.pack.titleAr}"
+    }
+
+    // 0: Tunnel Flare, 1: Nation Flash, 2: Position Slam, 3: Club Crest Impact, 4: Full Reveal
+    var stage by remember(packReveal) { mutableIntStateOf(0) }
+    LaunchedEffect(packReveal) {
+        stage = 0
+        delay(850L)
+        if (stage < 4) stage = 1
+        delay(850L)
+        if (stage < 4) stage = 2
+        delay(750L)
+        if (stage < 4) stage = 3
+        delay(800L)
+        if (stage < 4) stage = 4
+    }
+
+    val infinite = rememberInfiniteTransition(label = "walkout_rays")
+    val rayAngle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ray_angle"
+    )
+
+    Dialog(
+        onDismissRequest = { if (stage >= 4) onDismissReveal() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            tierColor.copy(alpha = if (stage == 0) 0.40f else 0.24f),
+                            StadiumMidnight.copy(alpha = 0.96f),
+                            Color(0xFF030507)
                         )
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = ChampionshipGold)
-                            Text(
-                                text = "ووك آوت! ${packReveal.pack.titleAr}",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = ChampionshipGold
+                    )
+                )
+        ) {
+            // Rotating Stadium Light Beams
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height * 0.42f)
+                val beamLen = size.maxDimension * 0.9f
+                rotate(degrees = rayAngle, pivot = center) {
+                    for (i in 0 until 8) {
+                        rotate(degrees = i * 45f, pivot = center) {
+                            drawLine(
+                                color = tierColor.copy(alpha = if (stage >= 4) 0.14f else 0.22f),
+                                start = center,
+                                end = Offset(center.x, center.y - beamLen),
+                                strokeWidth = 26f
                             )
                         }
+                    }
+                }
+            }
 
-                        Text(
-                            text = "تمت إضافة جميع اللاعبين إلى ناديك بنجاح!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PitchEmerald,
-                            textAlign = TextAlign.Center
-                        )
+            // Skip Button on early stages
+            if (stage < 4) {
+                OutlinedButton(
+                    onClick = { stage = 4 },
+                    border = androidx.compose.foundation.BorderStroke(1.dp, tierColor.copy(alpha = 0.7f)),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(18.dp)
+                        .testTag("walkout_skip_button")
+                ) {
+                    Icon(Icons.Filled.SkipNext, contentDescription = "تخطي", tint = tierColor, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("تخطي", color = tierColor, fontWeight = FontWeight.Bold)
+                }
+            }
 
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    (fadeIn(tween(260)) + scaleIn(tween(300), initialScale = 0.78f)) togetherWith fadeOut(tween(180))
+                },
+                label = "walkout_stage",
+                modifier = Modifier.align(Alignment.Center)
+            ) { curStage ->
+                when (curStage) {
+                    0 -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(24.dp)
                         ) {
-                            items(packReveal.players) { t ->
-                                val cardModel = SquadPlayer(
-                                    name = t.name,
-                                    position = t.position,
-                                    nation = t.nation,
-                                    club = t.club,
-                                    ovr = t.ovr,
-                                    pot = t.pot,
-                                    pac = t.pac,
-                                    sho = t.sho,
-                                    pas = t.pas,
-                                    dri = t.dri,
-                                    def = t.def,
-                                    phy = t.phy,
-                                    rarity = t.rarity.name,
-                                    marketValueEur = t.marketValueEur
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = tierColor, modifier = Modifier.size(56.dp))
+                            Text(
+                                text = tierLabel,
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp,
+                                color = tierColor,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "الأضواء تشتعل... لاعب عالمي يقترب من النفق!",
+                                color = TextSecondary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    1 -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text("الجنسية", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = StadiumCard,
+                                modifier = Modifier.border(2.dp, tierColor, RoundedCornerShape(10.dp))
+                            ) {
+                                Text(
+                                    text = topStar?.nation ?: "دولي",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 36.sp,
+                                    color = tierColor,
+                                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 14.dp)
                                 )
-                                FutPlayerCard(player = cardModel, modifier = Modifier.width(154.dp))
                             }
                         }
+                    }
 
-                        Button(
-                            onClick = onDismissReveal,
-                            colors = ButtonDefaults.buttonColors(containerColor = PitchEmerald, contentColor = StadiumMidnight),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("pack_reveal_collect_button")
+                    2 -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(24.dp)
                         ) {
-                            Text("رائع! إغلاق واستعراض النادي", fontWeight = FontWeight.Bold)
+                            Text("المركز", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Box(
+                                modifier = Modifier
+                                    .size(136.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(tierColor)
+                                    .border(3.dp, Color.White, RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = topStar?.position ?: "ST",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 52.sp,
+                                    color = StadiumMidnight
+                                )
+                            }
+                        }
+                    }
+
+                    3 -> {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(24.dp)
+                        ) {
+                            Text("النادي", color = TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            ClubCrestBadge(clubName = topStar?.club ?: "Legend FC", size = 104.dp)
+                            Text(
+                                text = topStar?.club ?: "",
+                                fontFamily = OutfitFontFamily,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp,
+                                color = TextPrimary
+                            )
+                        }
+                    }
+
+                    else -> {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = StadiumCard.copy(alpha = 0.94f),
+                            modifier = Modifier
+                                .widthIn(max = 680.dp)
+                                .fillMaxWidth()
+                                .padding(16.dp)
+                                .border(2.dp, tierColor, RoundedCornerShape(16.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = tierColor)
+                                    Text(
+                                        text = tierLabel,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = tierColor
+                                    )
+                                }
+
+                                if (topStar != null) {
+                                    val starCard = SquadPlayer(
+                                        name = topStar.name,
+                                        position = topStar.position,
+                                        nation = topStar.nation,
+                                        club = topStar.club,
+                                        ovr = topStar.ovr,
+                                        pot = topStar.pot,
+                                        pac = topStar.pac,
+                                        sho = topStar.sho,
+                                        pas = topStar.pas,
+                                        dri = topStar.dri,
+                                        def = topStar.def,
+                                        phy = topStar.phy,
+                                        rarity = topStar.rarity.name,
+                                        marketValueEur = topStar.marketValueEur
+                                    )
+                                    FutPlayerCard(player = starCard, modifier = Modifier.width(196.dp))
+                                }
+
+                                if (remaining.isNotEmpty()) {
+                                    Text(
+                                        text = "باقي لاعبي الباك (${remaining.size})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = PitchEmerald,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        items(remaining) { t ->
+                                            val cardModel = SquadPlayer(
+                                                name = t.name,
+                                                position = t.position,
+                                                nation = t.nation,
+                                                club = t.club,
+                                                ovr = t.ovr,
+                                                pot = t.pot,
+                                                pac = t.pac,
+                                                sho = t.sho,
+                                                pas = t.pas,
+                                                dri = t.dri,
+                                                def = t.def,
+                                                phy = t.phy,
+                                                rarity = t.rarity.name,
+                                                marketValueEur = t.marketValueEur
+                                            )
+                                            FutPlayerCard(player = cardModel, modifier = Modifier.width(142.dp))
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "تمت إضافة جميع اللاعبين إلى ناديك في الألتميت تيم!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = PitchEmerald,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Button(
+                                    onClick = onDismissReveal,
+                                    colors = ButtonDefaults.buttonColors(containerColor = PitchEmerald, contentColor = StadiumMidnight),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("pack_reveal_collect_button")
+                                ) {
+                                    Text("رائع! إغلاق واستعراض النادي", fontWeight = FontWeight.ExtraBold)
+                                }
+                            }
                         }
                     }
                 }

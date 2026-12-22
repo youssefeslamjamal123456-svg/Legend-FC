@@ -111,25 +111,25 @@ fun EventsAndLeaguesScreen(
             Tab(
                 selected = selectedTab == 0,
                 onClick = { selectedTab = 0 },
-                text = { Text("ديفيجن رايفلز", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("الدوري المصنف", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("tab_rivals")
             )
             Tab(
                 selected = selectedTab == 1,
                 onClick = { selectedTab = 1 },
-                text = { Text("فوت شامبيونز", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("مواجهة الأسبوع (Showdown)", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("tab_champions")
             )
             Tab(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
-                text = { Text("كأس العالم والأبطال والدرافت", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("البطولات العالمية", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("tab_live_events")
             )
             Tab(
                 selected = selectedTab == 3,
                 onClick = { selectedTab = 3 },
-                text = { Text("الدوريات الحقيقية", fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                text = { Text("الدوريات (63)", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp) },
                 modifier = Modifier.testTag("tab_leagues")
             )
         }
@@ -169,14 +169,14 @@ private fun DivisionRivalsTab(
     ) {
         item {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = StadiumCard,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.5.dp, ChampionshipGold.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+                    .border(1.dp, PitchEmerald.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -185,8 +185,8 @@ private fun DivisionRivalsTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Division Rivals", style = MaterialTheme.typography.labelLarge, color = ElectricCyan)
-                            Text(curDiv.titleAr, style = MaterialTheme.typography.headlineMedium, color = ChampionshipGold)
+                            Text("RANKED LEAGUE • FAIR TO PLAY", fontFamily = OutfitFontFamily, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = PitchEmerald, letterSpacing = 0.6.sp)
+                            Text(curDiv.titleAr, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = TextPrimary)
                         }
                         ClubCrestBadge(clubName = data.club.clubName, size = 44.dp)
                     }

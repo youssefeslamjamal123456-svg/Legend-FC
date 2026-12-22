@@ -97,10 +97,10 @@ fun AuthScreen(
             .background(StadiumMidnight)
     ) {
         Image(
-            painter = painterResource(id = R.drawable.img_legend_cover),
-            contentDescription = "غلاف Legend FC",
+            painter = painterResource(id = R.drawable.img_ufl_arena_hero_1797959211497),
+            contentDescription = "غلاف الاستاد الليلي",
             contentScale = ContentScale.Crop,
-            alpha = 0.52f,
+            alpha = 0.62f,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -160,12 +160,12 @@ fun AuthScreen(
                             text = "LEGEND FC",
                             style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = ChampionshipGold
+                            color = PitchEmerald
                         )
                         Text(
-                            text = "أساطير كرة القدم • باكات • بطولات • كارير مود 3D",
+                            text = "FAIR TO PLAY • أونلاين 3D • 754 نادياً • 63 دورياً",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = ElectricCyan,
+                            color = TextSecondary,
                             textAlign = TextAlign.Center
                         )
                         if (errorMessage != null) {
@@ -202,7 +202,7 @@ fun AuthScreen(
                                 containerColor = PitchEmerald,
                                 contentColor = StadiumMidnight
                             ),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
@@ -237,12 +237,12 @@ fun AuthScreen(
 
                     // Right: Feature Highlights Card
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = StadiumCard.copy(alpha = 0.9f),
                         modifier = Modifier
                             .weight(1f)
                             .widthIn(max = 460.dp)
-                            .border(1.dp, StadiumBorder, RoundedCornerShape(20.dp))
+                            .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -302,21 +302,21 @@ fun AuthScreen(
                         Text(
                             text = "LEGEND FC",
                             style = MaterialTheme.typography.displayLarge,
-                            color = ChampionshipGold
+                            color = PitchEmerald
                         )
                         Text(
-                            text = "أساطير كرة القدم • باكات • بطولات • كارير مود 3D",
+                            text = "FAIR TO PLAY • أونلاين 3D • 754 نادياً • 63 دورياً",
                             style = MaterialTheme.typography.titleMedium,
-                            color = ElectricCyan,
+                            color = TextSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = StadiumCard.copy(alpha = 0.9f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, StadiumBorder, RoundedCornerShape(20.dp))
+                            .border(1.dp, StadiumBorder, RoundedCornerShape(8.dp))
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
@@ -367,7 +367,7 @@ fun AuthScreen(
                                 containerColor = PitchEmerald,
                                 contentColor = StadiumMidnight
                             ),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(54.dp)

@@ -290,8 +290,8 @@ fun TopClubBar(
     onSignOutClick: () -> Unit
 ) {
     Surface(
-        color = StadiumSurface.copy(alpha = 0.96f),
-        tonalElevation = 4.dp,
+        color = StadiumSurface.copy(alpha = 0.98f),
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -299,7 +299,7 @@ fun TopClubBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -308,22 +308,50 @@ fun TopClubBar(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    // Signature UFL sharp volt-lime left bar
+                    Box(
+                        modifier = Modifier
+                            .size(width = 4.dp, height = 34.dp)
+                            .background(PitchEmerald)
+                    )
                     ClubCrestBadge(clubName = club.clubName, size = 34.dp)
                     Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = club.clubName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(PitchEmerald.copy(alpha = 0.14f))
+                                    .border(1.dp, PitchEmerald.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = "OVR $clubOvr",
+                                    fontFamily = OutfitFontFamily,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.sp,
+                                    color = PitchEmerald
+                                )
+                            }
+                        }
                         Text(
-                            text = club.clubName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "OVR $clubOvr • ${club.formation}",
+                            text = "FAIR TO PLAY • ${club.formation} • ${club.clubWins}W",
                             fontFamily = OutfitFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp,
-                            color = PitchEmerald
+                            fontSize = 10.sp,
+                            color = TextSecondary,
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1
                         )
                     }
                 }
@@ -334,20 +362,20 @@ fun TopClubBar(
                 ) {
                     CurrencyPill(
                         icon = Icons.Filled.MonetizationOn,
+                        label = "CP",
                         value = formatCoins(club.coins),
-                        tint = ChampionshipGold
+                        tint = PitchEmerald
                     )
                     CurrencyPill(
                         icon = Icons.Filled.Diamond,
+                        label = "LP",
                         value = formatCoins(club.gems),
                         tint = ElectricCyan
                     )
                     if (showSignOut) {
                         IconButton(
                             onClick = onSignOutClick,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .testTag("sign_out_button")
+                            modifier = Modifier.testTag("sign_out_button")
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Logout,
@@ -359,23 +387,51 @@ fun TopClubBar(
                     }
                 }
             }
-            HorizontalDivider(color = StadiumBorder.copy(alpha = 0.6f))
+            // Razor-thin UFL hairline divider with subtle volt-lime edge glow
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                PitchEmerald.copy(alpha = 0.7f),
+                                StadiumBorder,
+                                StadiumBorder
+                            )
+                        )
+                    )
+            )
         }
     }
 }
 
 @Composable
-fun CurrencyPill(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, tint: Color) {
+fun CurrencyPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String,
+    tint: Color,
+    label: String = ""
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(4.dp))
             .background(StadiumCardElevated)
-            .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(50))
-            .padding(horizontal = 9.dp, vertical = 5.dp)
+            .border(1.dp, StadiumBorder, RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        if (label.isNotEmpty()) {
+            Text(
+                text = label,
+                fontFamily = OutfitFontFamily,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 9.sp,
+                color = tint
+            )
+        }
         Text(
             text = value,
             fontFamily = OutfitFontFamily,
@@ -396,82 +452,94 @@ fun FutPlayerCard(
     val bio = FootballCatalog.getBio(player.name)
     val (bgBrush, accentColor, textColor) = when (rarity) {
         PlayerRarity.ICON -> Triple(
-            Brush.verticalGradient(listOf(CardIconGold, Color(0xFFD6B978))),
+            Brush.verticalGradient(listOf(Color(0xFF282210), Color(0xFF0E1012))),
             CardIconBorder,
-            Color(0xFF1F1808)
+            TextPrimary
         )
         PlayerRarity.TOTW -> Triple(
-            Brush.verticalGradient(listOf(CardTotwBg, Color(0xFF1F2937))),
+            Brush.verticalGradient(listOf(Color(0xFF1A2506), Color(0xFF0B0E11))),
             CardTotwGold,
             TextPrimary
         )
         PlayerRarity.HERO -> Triple(
-            Brush.verticalGradient(listOf(CardHeroPurple, Color(0xFF1E1B4B))),
+            Brush.verticalGradient(listOf(Color(0xFF1D1633), Color(0xFF0B0E12))),
             ElectricCyan,
             TextPrimary
         )
         PlayerRarity.GOLD -> Triple(
-            Brush.verticalGradient(listOf(CardGoldBg, Color(0xFF47350A))),
-            ChampionshipGold,
+            Brush.verticalGradient(listOf(Color(0xFF1B2127), Color(0xFF0D1014))),
+            PitchEmerald,
             TextPrimary
         )
         PlayerRarity.SILVER -> Triple(
-            Brush.verticalGradient(listOf(CardSilverBg, Color(0xFF334155))),
-            Color(0xFFE2E8F0),
+            Brush.verticalGradient(listOf(Color(0xFF1E242B), Color(0xFF0F1317))),
+            Color(0xFFD5DDE5),
             TextPrimary
         )
         PlayerRarity.BRONZE -> Triple(
-            Brush.verticalGradient(listOf(CardBronzeBg, Color(0xFF3E2312))),
-            Color(0xFFEDAA7E),
+            Brush.verticalGradient(listOf(Color(0xFF241B15), Color(0xFF100E0C))),
+            Color(0xFFE59D6B),
             TextPrimary
         )
     }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bgBrush)
-            .border(1.5.dp, accentColor, RoundedCornerShape(16.dp))
+            .border(1.dp, accentColor.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(10.dp)
     ) {
+        // Signature UFL sharp top accent strip
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(accentColor)
+        )
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(horizontalAlignment = Alignment.Start) {
                     Text(
                         text = player.ovr.toString(),
                         fontFamily = OutfitFontFamily,
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 24.sp,
-                        color = textColor,
-                        lineHeight = 24.sp
+                        fontSize = 26.sp,
+                        color = accentColor,
+                        lineHeight = 25.sp
                     )
                     Text(
                         text = player.position,
                         fontFamily = OutfitFontFamily,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 11.sp,
-                        color = accentColor
+                        color = TextPrimary,
+                        letterSpacing = 0.6.sp
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = 0.28f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(accentColor.copy(alpha = 0.14f))
+                        .border(0.8.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = if (bio.retiredYear != null) "معتزل ${bio.retiredYear}" else rarity.labelAr,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor
+                        text = if (bio.retiredYear != null) "ICON ${bio.retiredYear}" else rarity.labelAr,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accentColor,
+                        maxLines = 1
                     )
                 }
             }
@@ -491,7 +559,7 @@ fun FutPlayerCard(
             Text(
                 text = player.name,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -499,20 +567,19 @@ fun FutPlayerCard(
             )
             Text(
                 text = "${player.nation} • ${player.club}",
-                fontSize = 10.sp,
-                color = textColor.copy(alpha = 0.78f),
+                fontSize = 9.sp,
+                color = TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = "مواليد ${bio.birthDateAr}",
-                fontFamily = OutfitFontFamily,
-                fontSize = 9.sp,
-                color = textColor.copy(alpha = 0.65f)
-            )
 
-            Spacer(modifier = Modifier.height(5.dp))
-            HorizontalDivider(color = accentColor.copy(alpha = 0.35f))
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(accentColor.copy(alpha = 0.30f))
+            )
             Spacer(modifier = Modifier.height(5.dp))
 
             Row(
@@ -523,7 +590,7 @@ fun FutPlayerCard(
                 MiniStat("SHO", player.sho, textColor)
                 MiniStat("PAS", player.pas, textColor)
             }
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
@@ -534,13 +601,23 @@ fun FutPlayerCard(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = formatEuroValue(player.marketValueEur),
-                fontFamily = OutfitFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-                color = accentColor
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .padding(vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "CP ${formatEuroValue(player.marketValueEur)}",
+                    fontFamily = OutfitFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 10.sp,
+                    color = accentColor,
+                    letterSpacing = 0.4.sp
+                )
+            }
         }
     }
 }
@@ -551,15 +628,16 @@ private fun MiniStat(label: String, value: Int, color: Color) {
         Text(
             text = value.toString(),
             fontFamily = OutfitFontFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             fontSize = 11.sp,
             color = color
         )
         Text(
             text = label,
             fontFamily = OutfitFontFamily,
-            fontSize = 9.sp,
-            color = color.copy(alpha = 0.72f)
+            fontWeight = FontWeight.Bold,
+            fontSize = 8.sp,
+            color = TextSecondary
         )
     }
 }

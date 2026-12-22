@@ -1,6 +1,6 @@
 {
   "name": "Legend FC",
-  "description": "لعبة كرة قدم متكاملة باسم Legend FC تضم البطولات والأحداث الحية والباكات والأساطير المعتزلين ونظام الكارير مود للمدرب واللاعب ومدير الأعمال ومباريات 3D.",
+  "description": "لعبة كرة قدم أندرويد باسم Legend FC لطور الألتميت تيم الهجين (UFL + FC Mobile + FC 27) مع مباريات 3D، ووضع VS Attack، وووك آوت سينمائي، وتطوير عادل للاعبين.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

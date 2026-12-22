@@ -9,6 +9,8 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
+build/
+app/build/
 /build
 /captures
 .externalNativeBuild
@@ -16,11 +18,12 @@
 local.properties
 .env
 debug.keystore
+*.jks
+*.keystore
 .android-preview/
 *-debug.log
 .build-outputs/
 *.apk
 *.aab
 gradle-build.log
-public/assets/aistudio/*.jpg
-
+public/assets/aistudio/
